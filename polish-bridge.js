@@ -17,7 +17,7 @@
  */
 
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { connect } from 'node:net'
 
@@ -33,6 +33,8 @@ const API_TIMEOUT_MS = 30_000
 const IDLE_STOP_MS = 5 * 60 * 1000
 /** Guard against one runaway generation. */
 const MAX_OUTPUT_CHARS = 8000
+/** Polish records are kept for two weeks; older files are deleted on load or on the next write. */
+const LOG_RETENTION_MS = 14 * 24 * 60 * 60 * 1000
 /** Terms the proofreader is told to normalise; configurable per deployment. */
 const DEFAULT_TERMS = ['DSH', 'USB', 'Type-C', 'GitHub', 'Wi-Fi']
 
@@ -374,9 +376,34 @@ export function createPolisher(config, llm, getModel) {
     return content
   }
 
+  /** Remove polish records older than two weeks. */
+  function pruneOldLogs() {
+    let names = []
+    try {
+      names = readdirSync(logDir)
+    } catch {
+      return
+    }
+    const now = Date.now()
+    for (const name of names) {
+      /* Only files this plugin writes: YYYYMMDD.jsonl. */
+      if (!/^\d{8}\.jsonl$/u.test(name)) continue
+      const path = join(logDir, name)
+      try {
+        const stat = statSync(path)
+        if (!stat.isFile()) continue
+        if (now - stat.mtimeMs > LOG_RETENTION_MS) rmSync(path, { force: true })
+      } catch {
+        /* a locked or vanished file must not fail a send */
+      }
+    }
+  }
+  pruneOldLogs()
+
   function record(entry, log) {
     if (log !== true) return
     try {
+      pruneOldLogs()
       mkdirSync(logDir, { recursive: true })
       appendFileSync(join(logDir, today() + '.jsonl'), JSON.stringify(entry) + '\n', 'utf8')
     } catch {

@@ -207,7 +207,7 @@ microphone: numbers from different setups are not comparable. This is exactly ho
 | End word spellings | empty | Extra spellings the recognizer returns, comma separated |
 | Polish before sending | off | off / API (the model this conversation runs) / local model |
 | Local polish runs on | GPU | Passed to the launcher; a GPU choice that cannot start falls back to CPU |
-| Keep polish records | off | Write original and polished text into `<workDir>/polish/` |
+| Keep polish records | off | Write original and polished text into `<workDir>/polish/`; kept for 14 days |
 | Wake word | empty (off) | Optional; see below |
 | Wake word spellings | empty | Extra spellings for the wake word |
 | Say this when woken | 嗯，我在听 | The acknowledgement spoken before recording |
@@ -249,8 +249,8 @@ API proofreading mode. Recordings are deleted as soon as they are transcribed;
 acknowledgement wavs are cached under `<workDir>` and pruned after six hours.
 
 The optional polish log (`<workDir>/polish/`) stores the original and the
-polished text as plain JSONL. It is never pruned automatically — delete it
-yourself when you no longer need it.
+polished text as plain JSONL. Files older than 14 days are removed
+automatically, on load or on the next record.
 
 ## Limits
 
