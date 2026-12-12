@@ -1,6 +1,6 @@
 {
   "name": "dsh-voice-input",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Unofficial DeepSeek Harness (DSH) plugin: composer voice input with a local speech recognizer, end-word auto-send and optional proofreading",
   "type": "module",
   "main": "index.js",

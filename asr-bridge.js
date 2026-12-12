@@ -338,9 +338,13 @@ export function prepareTmpDir(workDir) {
     return
   }
   for (const name of names) {
+    /* Only this plugin's own leftovers: rec-<ts>-<seq> and ack-<sha1>. */
+    if (!/^(rec-|ack-)/u.test(name)) continue
     const path = join(workDir, name)
     try {
-      if (now - statSync(path).mtimeMs > STALE_FILE_MS) rmSync(path, { force: true })
+      const stat = statSync(path)
+      if (!stat.isFile()) continue
+      if (now - stat.mtimeMs > STALE_FILE_MS) rmSync(path, { force: true })
     } catch {
       /* ignore */
     }

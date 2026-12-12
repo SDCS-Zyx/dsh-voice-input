@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
     const DOUBLE_CLICK_MS = 320;
     const TIP_MS = 4000;
     /** One recording is capped so a forgotten hands-free session cannot grow without bound. */
-    const MAX_RECORD_MS = 600000; // 10 minutes; raised from 2 minutes by request, 2026-12-12
+    const MAX_RECORD_MS = 600000; // 10 minutes; bounded so a forgotten hands-free session cannot grow without limit
     /** Wake listening: analyser polling and segment bounds. */
     const WAKE_SILENCE_MS = 700;
     const WAKE_MAX_SEGMENT_MS = 4000;
@@ -72,7 +72,7 @@ window.__ModuleLoader__.load({
       wakeHint: '唤醒词「{word}」在听',
       waking: '听到了，我在听…',
       title: '语音输入',
-      lead: '录音用本机 SenseVoice 转文字，唤醒词也在这台电脑上识别，不联网。',
+      lead: '录音默认在本机转文字，唤醒词也在这台电脑上识别；只有配置了远端转写地址或开启 API 整理，内容才会离开这台电脑。',
       deviceLabel: '录音设备',
       deviceDefault: '跟随系统默认',
       deviceGrant: '允许麦克风',
@@ -90,11 +90,11 @@ window.__ModuleLoader__.load({
       wakeAckLabel: '说什么',
       wakeAckPlaceholder: '嗯，我在听',
       wakeNote: '唤醒开着时麦克风是常开的，会一直占着它；蓝牙耳机这时会进通话模式（听歌/游戏音质会降）。想保音质就把唤醒关掉，或唤醒设备选电脑麦克风。',
-      wakeBtConfirm: '耳机麦克风常开会让耳机一直停在通话模式：2026-12-10 实测这台 WH-1000XM5 一旦进通话模式，耳机里的音乐和游戏声音会**完全消失**，本机语音（包括唤醒应答）也听不到，只有关掉唤醒、几秒后恢复。电脑上现在没有别的麦克风可用——插一只 3.5mm 小咪到主板粉色孔（或 USB 麦）就能避开。确认仍然开启吗？',
+      wakeBtConfirm: '耳机麦克风常开会让耳机一直停在通话模式：一旦进通话模式，音乐和游戏声音可能完全消失，本机语音（包括唤醒应答）也听不到，只有关掉唤醒、几秒后才恢复。部分蓝牙耳机有这个问题；插一只 3.5mm 小咪到主板粉色孔（或 USB 麦）并选它，就能避开。确认仍然开启吗？',
       wakeConfirmOn: '仍然开启',
       wakeConfirmCancel: '先不开',
-      wakeBtOnNote: '现在唤醒用的是蓝牙耳机麦克风：耳机一直处于通话模式，音质会降。插一只电脑麦克风并在上面「录音设备」里选它，或把唤醒关掉，就能恢复。',
-      deviceNonePlugged: '电脑的麦克风插口现在没接东西（录出来是静音），所以能用的只有耳机麦克风。插一只 3.5mm 小咪到主板粉色孔或 USB 麦，这里就会多出它。',
+      wakeBtOnNote: '唤醒用的是蓝牙耳机麦克风时，耳机一直处于通话模式，音质会降。插一只电脑麦克风并在上面「录音设备」里选它，或把唤醒关掉，就能恢复。',
+      deviceNonePlugged: '没有检测到可用的电脑麦克风（录出来是静音），只能用耳机麦克风。插一只 3.5mm 小咪到主板粉色孔或 USB 麦，这里就会多出它。',
       shortcutLabel: '语音输入：开始 / 结束听写',
       shortcutNoSession: '先在会话里打开输入框',
       wakeStatusOn: '正在听唤醒词',
@@ -110,14 +110,14 @@ window.__ModuleLoader__.load({
       polishLabel: '发送前整理',
       polishOff: '不整理（默认）',
       polishLocal: '本地模型（不出门，显卡约 0.4 秒）',
-      polishApi: 'API（DSH 当前模型，默认）',
+      polishApi: 'API（DSH 当前模型）',
       polishNote: '默认不整理，听到什么就发什么。想修整句被听错的话就切 API（计入平台用量、这段文本会离开这台电脑）；本地模型只在这台机器上跑，改专名和标点还行，整句听错多半只能原样抄。整理失败会按原文发送。',
       accelLabel: '本地整理用',
       accelGpu: '显卡（快，占约 5 GB 显存）',
       accelCpu: 'CPU（慢几秒，不占显存）',
       accelNote: '开着游戏或生图时可以先切 CPU；选显卡而显卡起不来会自动退回 CPU。',
       polishLogLabel: '保留整理记录（默认关）',
-      polishLogNote: '开启后每次整理会把原文和结果写进插件的 polish 日志目录，方便对照。',
+      polishLogNote: '开启后每次整理会把原文和结果写进插件的 polish 日志目录，方便对照；日志不会自动清理，记得手动删。',
       polishing: '整理中…',
       polishFailed: '整理失败，按原文发送',
       polishEmpty: '没有内容可发送',
@@ -141,7 +141,7 @@ window.__ModuleLoader__.load({
       wakeHint: 'Wake word "{word}" is listening',
       waking: 'Heard you, listening…',
       title: 'Voice input',
-      lead: 'Recordings are transcribed by the local SenseVoice model, and the wake word is recognised on this computer. Nothing leaves the machine.',
+      lead: 'Recordings are transcribed locally by default, and the wake word is recognised on this computer. Content leaves the machine only when a remote transcribe endpoint is configured or API polish is enabled.',
       deviceLabel: 'Recording microphone',
       deviceDefault: 'Follow system default',
       deviceGrant: 'Allow microphone',
@@ -159,11 +159,11 @@ window.__ModuleLoader__.load({
       wakeAckLabel: 'Say this',
       wakeAckPlaceholder: 'I am listening',
       wakeNote: 'While wake listening is on the microphone stays open. A Bluetooth headset switches to hands-free mode, which lowers music/game audio quality. Turn wake off, or pick the computer microphone, to keep the quality.',
-      wakeBtConfirm: 'Keeping a headset microphone open keeps the headset in hands-free (call) mode. Measured on this machine 2026-12-10: as soon as the WH-1000XM5 enters call mode, music and game audio go completely silent, and local speech (including the wake acknowledgement) cannot be heard either — it comes back a few seconds after wake listening is turned off. There is no other microphone on this computer yet — a 3.5 mm mic in the pink jack (or a USB mic) avoids the problem. Turn it on anyway?',
+      wakeBtConfirm: 'Keeping a headset microphone open keeps the headset in hands-free (call) mode. In that mode music and game audio can go completely silent, and local speech (including the wake acknowledgement) may not be heard either; it comes back a few seconds after wake listening is turned off. Some Bluetooth headsets behave this way. A 3.5 mm mic in the pink jack (or a USB mic) selected as the recording device avoids it. Turn it on anyway?',
       wakeConfirmOn: 'Turn on anyway',
       wakeConfirmCancel: 'Not now',
-      wakeBtOnNote: 'Wake listening is using the Bluetooth headset microphone, so the headset stays in hands-free mode and audio quality drops. Plug in a computer microphone and pick it under "Recording microphone", or turn wake off.',
-      deviceNonePlugged: 'No microphone is plugged into the computer (recordings are silent), so the headset microphone is the only usable one. A 3.5 mm mic in the pink jack or a USB mic will show up here.',
+      wakeBtOnNote: 'While wake listening uses the Bluetooth headset microphone, the headset stays in hands-free mode and audio quality drops. Plug in a computer microphone and pick it under "Recording microphone", or turn wake off.',
+      deviceNonePlugged: 'No computer microphone was detected (recordings are silent), so the headset microphone is the only usable one. A 3.5 mm mic in the pink jack or a USB mic will show up here.',
       shortcutLabel: 'Voice input: start / stop dictation',
       shortcutNoSession: 'Open a session and its composer first',
       wakeStatusOn: 'Listening for the wake word',
@@ -179,14 +179,14 @@ window.__ModuleLoader__.load({
       polishLabel: 'Polish before sending',
       polishOff: 'Off (default)',
       polishLocal: 'Local model (stays here, about 0.4 s on the GPU)',
-      polishApi: 'API (the model DSH runs, default)',
+      polishApi: 'API (the model DSH runs)',
       polishNote: 'Off by default: a dictation is sent exactly as transcribed. Pick the API to repair whole misheard sentences (counts toward platform usage and the text leaves this machine); the local model stays on this machine and fixes names and punctuation, but usually copies a misheard sentence as-is. If polishing fails, the original text is sent.',
       accelLabel: 'Local model runs on',
       accelGpu: 'GPU (fast, uses about 5 GB of video memory)',
       accelCpu: 'CPU (a few seconds slower, no video memory)',
       accelNote: 'Switch to CPU while a game or an image job is using the GPU; a GPU choice that cannot start falls back to CPU automatically.',
       polishLogLabel: 'Keep polish records (off by default)',
-      polishLogNote: 'When on, every polish run writes the original and the result into the plugin polish log directory for comparison.',
+      polishLogNote: 'When on, every polish run writes the original and the result into the plugin polish log directory for comparison. The log is never pruned automatically; delete it yourself when done.',
       polishing: 'Polishing…',
       polishFailed: 'Polish failed; sending the original text',
       polishEmpty: 'Nothing to send',
@@ -570,7 +570,7 @@ window.__ModuleLoader__.load({
     /**
      * Play the spoken acknowledgement.
      *
-     * Two paths on purpose (2026-12-10: the wake hit, the wav was synthesized, but nothing
+     * Two paths on purpose: the wake hit, the wav was synthesized, but nothing
      * came out of the headphones — the capture AudioContext at 16 kHz was the only player):
      *   1. the wake capture context through a gain node (ACK_GAIN lifts MeloTTS' low level);
      *   2. an <audio> element on a blob URL, which does not depend on the capture context.
@@ -1811,8 +1811,8 @@ function createDictationApi(host) {
            * No `desktop:linux` / `web:linux` rows on purpose: `bindingIssue` treats
            * every `Space` combination outside the desktop-Windows/macOS shells and
            * the Web three-or-four-modifier escape as reserved, so a Linux row makes
-           * `shortcuts.register` throw and takes the whole Web boot down
-           * (2026-12-09 incident). An absent profile simply leaves the command unbound.
+           * `shortcuts.register` throw and takes the whole Web boot down.
+           * An absent profile simply leaves the command unbound.
            */
           defaults: {
             'desktop:windows': { code: 'Space', modifiers: ['primary', 'shift'] },

@@ -110,6 +110,8 @@ the patch row, then restart DSH again.
 Anything that answers that shape works: a [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
 server, a [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `--server` wrapper, a small
 FastAPI shim around [SenseVoice](https://github.com/FunAudioLLM/SenseVoice), and so on.
+For a remote endpoint use `https://`: the WAV is posted as-is, so plain `http`
+sends the recording over the network in clear.
 
 ### Option B: resident line-JSON server
 
@@ -157,7 +159,7 @@ measured, and how to get good Chinese transcripts out of it.
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) server | `transcribeUrl` | Easy, GPU or CPU; tune VAD so 1–8 s slices are not cut mid-word |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `--server` | `transcribeUrl` (small shim for the reply shape) | Very light on CPU with quantized models; slower than SenseVoice on Chinese |
 | sherpa-onnx SenseVoice | resident line-JSON script | Best measured latency on CPU, punctuation included, ~230 MB model |
-| Any cloud ASR | `transcribeUrl` | Least setup, but the audio leaves the machine and latency varies |
+| Any cloud ASR | `transcribeUrl` | Least setup, but the audio leaves the machine (use https) and latency varies |
 
 Whatever you pick, keep one rule: transcribe 16 kHz mono WAV and answer fast. The composer
 sends small slices continuously, so a 3 s round trip per slice is felt as lag.
@@ -245,6 +247,10 @@ DSH host over the existing authenticated bridge, and the host forwards it to
 `transcribeUrl` or to the resident server. Text leaves only when you choose the
 API proofreading mode. Recordings are deleted as soon as they are transcribed;
 acknowledgement wavs are cached under `<workDir>` and pruned after six hours.
+
+The optional polish log (`<workDir>/polish/`) stores the original and the
+polished text as plain JSONL. It is never pruned automatically — delete it
+yourself when you no longer need it.
 
 ## Limits
 

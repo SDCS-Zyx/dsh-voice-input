@@ -106,7 +106,7 @@ bundle 自己会插入一条 `voice-input` 的配置，值是默认的。在你�
 - 响应：JSON，`{"text": "..."}`（只给 `{"result": "..."}` 也认），或者 `{"ok": false, "error": "..."}`
 
 faster-whisper 的接口、whisper.cpp `--server` 外面套一层、[SenseVoice](https://github.com/FunAudioLLM/SenseVoice) 加个 FastAPI
-壳子，只要回这个形状都能用。
+壳子，只要回这个形状都能用。远端地址请用 `https://`：音频是原样 POST 的，`http` 会在网络上明文传输。
 
 ### 方式 B：常驻 line-JSON 服务
 
@@ -148,7 +148,7 @@ faster-whisper 的接口、whisper.cpp `--server` 外面套一层、[SenseVoice]
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) server | `transcribeUrl` | 好接，CPU/GPU 都行；VAD 要调，别把 1~8 秒的切片从中间切碎 |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `--server` | `transcribeUrl`（补一层回复格式） | 量化模型很轻，中文比 SenseVoice 慢 |
 | sherpa-onnx SenseVoice | 常驻 line-JSON 脚本 | CPU 上实测延迟最低，自带标点，模型约 230 MB |
-| 云识别 | `transcribeUrl` | 最省事，但音频出门，延迟看服务商 |
+| 云识别 | `transcribeUrl` | 最省事，但音频出门（用 https），延迟看服务商 |
 
 不管选哪个，记住一条：认 16 kHz 单声道 WAV、回得越快越好。输入框是连续小段发出去的，
 一段要 3 秒才回，体感就是卡。
@@ -221,6 +221,8 @@ t ?c\s*口 → Type-C 口                  正则处理空格和大小写
 默认不出机器：浏览器把音频通过 DSH 已有的认证桥交给 Host，Host 再交给 `transcribeUrl` 或
 常驻服务。只有你选 API 整理时文字才会出门。录音转写完立刻删；应答 wav 缓存在
 `<workDir>`，超过六小时清掉。
+
+可选的整理日志（`<workDir>/polish/`）是明文 JSONL，不会自动清理，不需要时自己删。
 
 ## 已知限制
 
