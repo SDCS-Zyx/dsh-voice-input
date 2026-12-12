@@ -1,0 +1,59 @@
+{
+  "name": "dsh-voice-input",
+  "version": "1.0.0",
+  "description": "Unofficial DeepSeek Harness (DSH) plugin: composer voice input with a local speech recognizer, end-word auto-send and optional proofreading",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "asr-bridge.js",
+    "polish-bridge.js",
+    "icon.svg",
+    "cordis.patch.yml",
+    "cordis.patch.example.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test-endword.mjs && node test-polish.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "cordis",
+    "plugin",
+    "voice",
+    "dictation",
+    "speech-to-text",
+    "asr"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SDCS-Zyx/dsh-voice-input.git"
+  },
+  "homepage": "https://github.com/SDCS-Zyx/dsh-voice-input#readme",
+  "engines": {
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-shortcuts"
+      ]
+    }
+  }
+}

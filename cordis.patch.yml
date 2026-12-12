@@ -1,0 +1,48 @@
+# Bundle patch for dsh-voice-input.
+#
+# This row is inserted into the profile automatically when the package is listed
+# in `dsh.profile.bundles`; override any value from the profile's own
+# cordis.patch.yml instead of editing this file.
+- insert:
+    - id: voice-input
+      name: 'dsh-voice-input'
+      config:
+        # Writable directory for recordings and the polish log (defaults to
+        # `<dataDir>/voice-input`, and `<dataDir>` defaults to the process cwd).
+        # dataDir: '/home/me/.dsh-voice-data'
+        # workDir: ''
+
+        # --- transcription ---------------------------------------------------
+        # Option A: POST the recording to any HTTP ASR endpoint that answers
+        # JSON `{ "text": "..." }`. Nothing else is needed.
+        transcribeUrl: ''
+        # Option B: a resident Python server speaking line-JSON on asrPort.
+        # pythonPath: '/usr/bin/python3'
+        # asrScript: '/opt/asr/asr_server.py'
+        # ffmpegPath: '/usr/bin/ffmpeg'
+        asrPort: 18743
+        threads: 4
+        idleTimeoutSeconds: 900
+        maxBytes: 12582912
+
+        # --- spoken acknowledgement (optional, only used with a wake word) ---
+        # ttsScript: '/opt/asr/tts_server.py'
+        ttsPort: 18742
+
+        # --- proofreading model (optional) -----------------------------------
+        # Local model: any OpenAI-compatible chat endpoint. When `llmScript` is
+        # set, the plugin also starts/stops it on demand (Windows launcher in
+        # the reference setup); leave it empty for a server you run yourself.
+        llmPort: 18744
+        # llmBaseUrl: 'http://127.0.0.1:18744'
+        # llmScript: ''
+        # pwshPath: ''
+        llmAccel: 'gpu'
+        polishTerms: ['DSH', 'USB', 'Type-C', 'GitHub']
+        # Pin the api mode to one model instead of the conversation's model:
+        # llmProvider: deepseek
+        # llmModel: deepseek-chat
+
+        # Optional desktop hook: write this file when the wake word hits, so a
+        # host-side watcher can bring the window forward.
+        # summonFile: '/tmp/dsh-show.request'

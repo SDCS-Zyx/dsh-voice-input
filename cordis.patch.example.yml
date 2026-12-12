@@ -1,0 +1,24 @@
+# Example: overriding dsh-voice-input from a DSH profile's cordis.patch.yml.
+#
+# The bundle already inserts the `voice-input` row with defaults; a patch entry
+# with the same id only overrides what it names. Keys are documented in
+# cordis.patch.yml next to this file.
+- id: voice-input
+  config:
+    dataDir: '/home/me/.dsh-voice-data'
+
+    # --- transcription -----------------------------------------------------
+    # Option A: plain HTTP ASR (POST the recording, expect {"text": "..."}).
+    transcribeUrl: 'http://127.0.0.1:8080/transcribe'
+    # Option B: resident Python server over loopback line-JSON.
+    # transcribeUrl: ''
+    # pythonPath: '/usr/bin/python3'
+    # asrScript: '/opt/asr/asr_server.py'
+    # ffmpegPath: '/usr/bin/ffmpeg'
+
+    # --- proofreading ------------------------------------------------------
+    # Local OpenAI-compatible model (started by the plugin when llmScript is set).
+    # llmBaseUrl: 'http://127.0.0.1:18744'
+    # llmScript: 'C:/tools/llm/serve.ps1'
+    # pwshPath: 'C:/Program Files/PowerShell/7/pwsh.exe'
+    polishTerms: ['DSH', 'USB', 'Type-C', 'GitHub']

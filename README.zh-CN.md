@@ -1,0 +1,184 @@
+# dsh-voice-input
+
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/English-4C8DFF?style=for-the-badge" alt="English"></a>
+  <img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-FF6B6B?style=for-the-badge" alt="简体中文">
+</p>
+
+DeepSeek Harness（DSH）的非官方 [Cordis](https://github.com/cordiverse/cordis) 插件：给输入框加语音输入。按住或双击麦克风说话，转写直接落进草稿；说一个收尾词（默认 `over`），草稿可以过一遍整理后自动发送，全程不用碰键盘。
+
+与 DeepSeek 官方无关。
+
+- 双击免提、按住说话两种手势，快捷键 `Ctrl+Shift+Space` 可改
+- 边说边切段：停顿约 0.7 秒或满 8 秒就送去转写，文字跟着你说话往上走
+- 默认不自动发送：转写只插进输入框，发不发由你决定，或者说收尾词
+- 收尾词：停下录音、丢掉那一段、等前面的段落落地，再发送；可改词、可加识别常听错的同音写法
+- 可选「发送前整理」：用当前对话正在跑的 DSH 模型，或本地一个 OpenAI 兼容的模型
+- 可选唤醒词：命中后先让 TTS 说一句应答，再开始录音
+- 默认全在本机：录音和文字都不出机器，只有你配了 HTTP 转写地址或选了 API 整理才会离开
+
+## 它是怎么跑的
+
+```
+麦克风（浏览器）
+  -> 16 kHz 单声道 PCM，按停顿 / 满 8 秒切片
+  -> POST /api/voice-input/transcribe（WAV）
+  -> Host 侧 bridge -> 你的转写服务（HTTP，或常驻的 line-JSON 服务）
+  -> 转写文本插进输入框草稿
+  -> 命中收尾词：停录音、丢这一段、等已提交的段落
+  -> 可选整理（API：当前对话的 ctx.llm.stream；本地：OpenAI 兼容 URL）
+  -> 写回草稿并提交
+```
+
+插件分两半：`client.js`（浏览器侧，作为 `client` 导出给前端打包）和 `index.js` 加两个 bridge（Host 侧，作为一个 Cordis 插件挂载）。前端只做手势、采集和上屏，网络和进程都归 Host。
+
+## 环境要求
+
+| 部分 | 必须 | 说明 |
+| --- | --- | --- |
+| DSH | 必须 | 0.2.x，profile 能加载 bundle patch（`dsh.profile.bundles`） |
+| Node.js | 必须 | 22 或更新；Host 那半边在 DSH 里跑 |
+| 转写服务 | 必须 | HTTP 接口或常驻 line-JSON 服务，二选一，见下文 |
+| ffmpeg | 可选 | 只有页面发压缩音频时才需要；PCM WAV 不用 |
+| TTS 服务 | 可选 | 只有唤醒应答要用 |
+| 本地对话模型 | 可选 | 只有本地整理要用，任意 OpenAI 兼容接口 |
+
+## 安装
+
+### 1. 取代码
+
+```sh
+git clone https://github.com/SDCS-Zyx/dsh-voice-input.git
+```
+
+放哪都行，不要塞进 DSH 的应用目录：这是用户层的 profile bundle。
+
+### 2. 在 profile 里登记这个 bundle
+
+改 profile 的 package.json，例如 `~/.dsh/profiles/desktop/package.json`
+（Windows 上是 `%USERPROFILE%\.dsh\profiles\desktop\package.json`）：
+
+```json
+{
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "dsh-voice-input"
+      ]
+    }
+  },
+  "dependencies": {
+    "dsh-voice-input": "link:/absolute/path/to/dsh-voice-input"
+  }
+}
+```
+
+原来的 bundles 保留，把上面这两处加进去就行。
+
+### 3. 告诉插件用哪个转写服务
+
+bundle 自己会插入一条 `voice-input` 的配置，值是默认的。在你的 profile 的
+`cordis.patch.yml` 里覆盖需要的项（照 `cordis.patch.example.yml` 抄）：
+
+```yaml
+- id: voice-input
+  config:
+    dataDir: '/home/me/.dsh-voice-data'
+    transcribeUrl: 'http://127.0.0.1:8080/transcribe'
+```
+
+### 4. 重启 DSH
+
+麦克风出现在输入框左边，每个会话都有。打开「设置 → 语音输入」选设备、改收尾词。
+
+如果麦克风一直不出现，说明 bundle 没挂上：检查 `dependencies`、`dsh.profile.bundles`
+和 patch 里的包名是不是同一个字符串，然后再重启一次 DSH。
+
+## 转写服务怎么写
+
+### 方式 A：普通 HTTP
+
+`transcribeUrl` 每收一段录音就收到一个 POST：
+
+- 请求体：16 kHz 单声道 16 位 WAV，`Content-Type: audio/wav`
+- 响应：JSON，`{"text": "..."}`（只给 `{"result": "..."}` 也认），或者 `{"ok": false, "error": "..."}`
+
+faster-whisper 的接口、whisper.cpp `--server` 外面套一层、SenseVoice 加个 FastAPI
+壳子，只要回这个形状都能用。
+
+### 方式 B：常驻 line-JSON 服务
+
+配 `pythonPath`、`asrScript`（需要的话再加 `ffmpegPath`）。插件第一次用到时拉起
+`pythonPath asrScript --port <asrPort> --threads <threads> --idle-timeout <秒>`，
+然后走本机 TCP，一行一个 JSON 对象：
+
+```json
+{"path": "/tmp/rec-abc123.wav"}
+{"ok": true, "text": "你好世界", "seconds": 2.1, "decodeMs": 180}
+```
+
+参考配置用的就是这条：SenseVoice 装在一个小 Python 进程里，模型只加载一次，
+之后一句话远不到一秒。
+
+## 设置项
+
+| 设置 | 默认 | 作用 |
+| --- | --- | --- |
+| 录音设备 | 系统默认 | 用哪只麦克风；点一次「允许麦克风」之后才看得到设备名 |
+| 收尾词 | `over` | 单独说或句尾说就停录音并发送；留空关闭 |
+| 收尾词容错 | 空 | 识别常回来的别的写法，逗号分隔 |
+| 发送前整理 | 不整理 | 不整理 / API（当前对话的模型）/ 本地模型 |
+| 本地整理用 | 显卡 | 交给启动器；选了显卡但起不来会自动退回 CPU |
+| 保留整理记录 | 关 | 把原文和整理结果写进 `<workDir>/polish/` |
+| 唤醒词 | 空（关闭） | 见下面 |
+| 唤醒同音词 | 空 | 唤醒词的其它写法 |
+| 唤醒后说 | 嗯，我在听 | 开录前先说的那句应答 |
+
+## 唤醒词
+
+开着唤醒时麦克风一直开着，短片段先在本地转写，命中唤醒词就请求 TTS 说一句应答，
+然后开始录音。命中时如果配了 `summonFile`，插件还会写这个文件，Host 侧的看门程序
+可以据此把窗口叫到前面。
+
+参考配置里的两个坑：唤醒跑在窗口的渲染进程里，DSH 完全退出就听不到；蓝牙耳机会切到
+免提模式，可能把播放声音吞掉。
+
+## 发送前整理
+
+- **不整理**（默认）：识别成什么就发什么
+- **API**：走 `ctx.llm.stream`，用当前对话的模型——在输入框旁边换了模型，下一次发送就生效。
+  计入平台用量，文本经由 DSH 自己的模型调用出去
+- **本地**：POST 到 OpenAI 兼容的 `/v1/chat/completions`。配了 `llmScript` 的话，插件在你
+  按下麦克风时预热、空闲五分钟关掉；没配就得自己先把服务跑起来。本地小模型改专名和标点
+  还行，整句被听错时多半只会原样抄
+
+两种整理都过同一道守卫：改完比原文短太多/长太多、数字序列变了、否定词（不 / 没 / 别 / 勿 / 未）
+个数变了，就丢掉整理结果、按原文发送。
+
+## 隐私
+
+默认不出机器：浏览器把音频通过 DSH 已有的认证桥交给 Host，Host 再交给 `transcribeUrl` 或
+常驻服务。只有你选 API 整理时文字才会出门。录音转写完立刻删；应答 wav 缓存在
+`<workDir>`，超过六小时清掉。
+
+## 已知限制
+
+- 单次录音上限 10 分钟；每段按停顿 / 满 8 秒切
+- 没有流式中间结果，一段转写完才上屏
+- 参考服务是 Windows 向的 PowerShell/Python 脚本；插件本身跨平台，启动器不是
+- 唤醒需要窗口活着；蓝牙耳机监听时可能没声音
+
+## 开发与测试
+
+```sh
+node test-endword.mjs   # 收尾词匹配用例
+node test-polish.mjs    # 整理守卫和回复清洗
+```
+
+两个脚本都是纯 Node、无依赖，CI 会在 Node 22 和 24 上各跑一遍。
+
+## 许可证
+
+MIT。

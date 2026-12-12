@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Microphone">
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#e5484d"/>
+  <path d="M32 14a6.5 6.5 0 0 0-6.5 6.5V31a6.5 6.5 0 0 0 13 0V20.5A6.5 6.5 0 0 0 32 14Z" fill="none" stroke="#ffffff" stroke-width="3.4"/>
+  <path d="M22 30v1.5a10 10 0 0 0 20 0V30M32 41.5V48M26 48h12" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round"/>
+</svg>
