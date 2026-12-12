@@ -98,7 +98,7 @@ If the mic button never appears, the bundle is not mounted: check that the
 package name is spelled the same in `dependencies`, `dsh.profile.bundles` and
 the patch row, then restart DSH again.
 
-## ASR service
+## ASR service: the wire protocol
 
 ### Option A: plain HTTP
 
@@ -123,6 +123,76 @@ on first use and speaks to it over loopback TCP, one JSON object per line:
 
 This is what the reference setup uses (SenseVoice inside a small Python process):
 the model loads once and a sentence costs well under a second afterwards.
+
+## Speech recognition
+
+The plugin deliberately ships **no recognizer**: it defines the wire protocol and lets you
+bring the model you already trust. This section is what the reference setup uses, what was
+measured, and how to get good Chinese transcripts out of it.
+
+### The reference stack
+
+- **sherpa-onnx + SenseVoice small (int8)**, CPU only, wrapped in a small resident Python
+  process that speaks the line-JSON protocol above. A working copy is in
+  [`examples/asr_server.py`](examples/asr_server.py) — `pip install sherpa-onnx numpy`,
+  download the ~228 MB model, run it, done.
+- **Resident, not per-request**: loading the model costs 3–5 s, so the process keeps it
+  loaded and answers in 0.1–1 s per sentence. The plugin starts it on first use and it exits
+  by itself after `idleTimeoutSeconds`.
+- **Measured** on 24 read-aloud Chinese sentences (quiet room, USB condenser mic):
+  character error rate **2.0 %** raw, **0.9 %** after a short term list; an 8 s slice
+  decodes in about **0.7 s** on CPU; punctuation is produced by the model itself.
+- **A model that was measured and not chosen**: Paraformer-zh (int8) scored 2.4 % raw and
+  0.9 % with the same term list — about 20 % slower and without punctuation, so SenseVoice
+  stayed the default.
+- SenseVoice understands Chinese, English, Japanese and Korean; the reference setup pins
+  the language to Chinese because mixed short utterances were being misdetected.
+
+### What you can plug in instead
+
+| Stack | How | Trade-off |
+| --- | --- | --- |
+| faster-whisper server | `transcribeUrl` | Easy, GPU or CPU; tune VAD so 1–8 s slices are not cut mid-word |
+| whisper.cpp `--server` | `transcribeUrl` (small shim for the reply shape) | Very light on CPU with quantized models; slower than SenseVoice on Chinese |
+| sherpa-onnx SenseVoice | resident line-JSON script | Best measured latency on CPU, punctuation included, ~230 MB model |
+| Any cloud ASR | `transcribeUrl` | Least setup, but the audio leaves the machine and latency varies |
+
+Whatever you pick, keep one rule: transcribe 16 kHz mono WAV and answer fast. The composer
+sends small slices continuously, so a 3 s round trip per slice is felt as lag.
+
+### Getting the words right: a term list
+
+Raw recognition is usually fine on ordinary sentences and reliably wrong on the words you
+care about most — product names, your name, jargon. A tiny post-processing list fixes most
+of it. The plugin does not ship one; apply it inside your ASR server, before returning `text`.
+
+Three rule kinds cover almost everything:
+
+```text
+视屏 → 视频                         exact homophone fix
+长安 → 长按   (only before 键/按钮/… )   context-guarded fix, so 长安街 stays 长安街
+t ?c\s*口 → Type-C 口                   regex for spacing and capitalisation
+```
+
+Keep the list short (10–30 rules), and every time you add a rule, re-read a handful of
+sentences to make sure it did not break a correct one. Set `polishTerms` to the same words so
+the optional proofreader knows the same vocabulary.
+
+### Tuning the capture side
+
+- 16 kHz mono; slices at a 0.7 s pause or 8 s, whichever comes first. Longer slices are more
+  accurate but lag behind your voice; shorter ones feel responsive but cut sentences in half.
+- The browser enables noise suppression and AGC by default. With a condenser mic in a quiet
+  room that is fine; on a noisy desk, try a headset instead.
+- Bluetooth headsets switch to hands-free (narrowband) mode while the microphone is open.
+  Accuracy drops noticeably — a USB or 3.5 mm microphone is worth it.
+
+### Measure it yourself
+
+Keep 20–30 sentences you actually say, record them once per mic/model change, and compare
+character error rate before and after your term rules. Reuse the same sentences and the same
+microphone: numbers from different setups are not comparable. This is exactly how the 2.0 %
+→ 0.9 % figure above was produced.
 
 ## Settings
 
