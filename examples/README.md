@@ -1,6 +1,6 @@
 # examples/asr_server.py
 
-A working resident ASR server for `dsh-voice-input`, in one file: sherpa-onnx + SenseVoice
+A working resident ASR server for `dsh-voice-input`, in one file: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) + [SenseVoice](https://github.com/FunAudioLLM/SenseVoice)
 small (int8, CPU), speaking the plugin's line-JSON protocol. It is the same shape as the
 reference setup — start it once, keep the model in memory, answer each slice in a fraction of
 a second.
@@ -13,7 +13,7 @@ pip install sherpa-onnx numpy
 
 ## 2. Download a model
 
-SenseVoice small handles Chinese, English, Japanese, Korean and Cantonese with punctuation:
+SenseVoice small handles Chinese, English, Japanese, Korean and Cantonese with punctuation. Model card: [sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17)
 
 ```sh
 # ~228 MB int8 model
@@ -24,7 +24,7 @@ tar -xjf sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2
 The extracted folder must contain `model.int8.onnx` and `tokens.txt` (a plain `model.onnx`
 also works).
 
-Any other sherpa-onnx offline model with the same layout works as well: set `--language`
+Any other [sherpa-onnx offline model](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/index.html) with the same layout works as well: set `--language`
 accordingly (`zh`, `en`, `ja`, `ko`, `yue`, or `auto`).
 
 ## 3. Run it

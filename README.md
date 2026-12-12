@@ -41,7 +41,7 @@ The plugin is two halves: `client.js` (browser side, bundled as the `client` exp
 | ASR service | yes | Either an HTTP endpoint or a resident line-JSON server, see below |
 | ffmpeg | optional | Only needed when the page sends compressed audio; PCM WAV needs no ffmpeg |
 | TTS server | optional | Only for the spoken wake acknowledgement |
-| Local chat model | optional | Only for local proofreading; any OpenAI-compatible endpoint |
+| Local chat model | optional | Only for local proofreading; any OpenAI-compatible endpoint, e.g. [llama.cpp](https://github.com/ggml-org/llama.cpp) or [Ollama](https://ollama.com/) |
 
 ## Install
 
@@ -107,8 +107,9 @@ the patch row, then restart DSH again.
 - Request: body is a 16 kHz mono 16-bit WAV file, `Content-Type: audio/wav`.
 - Response: JSON, either `{"text": "..."}` (a bare `{"result": "..."}` is accepted too) or `{"ok": false, "error": "..."}`.
 
-Anything that answers that shape works: a faster-whisper server, a whisper.cpp
-`--server` wrapper, a small FastAPI shim around SenseVoice, and so on.
+Anything that answers that shape works: a [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
+server, a [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `--server` wrapper, a small
+FastAPI shim around [SenseVoice](https://github.com/FunAudioLLM/SenseVoice), and so on.
 
 ### Option B: resident line-JSON server
 
@@ -132,17 +133,18 @@ measured, and how to get good Chinese transcripts out of it.
 
 ### The reference stack
 
-- **sherpa-onnx + SenseVoice small (int8)**, CPU only, wrapped in a small resident Python
-  process that speaks the line-JSON protocol above. A working copy is in
-  [`examples/asr_server.py`](examples/asr_server.py) — `pip install sherpa-onnx numpy`,
-  download the ~228 MB model, run it, done.
+- **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) + [SenseVoice small](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17)** (int8),
+  CPU only, wrapped in a small resident Python process that speaks the line-JSON protocol
+  above. A working copy is in [`examples/asr_server.py`](examples/asr_server.py) —
+  `pip install sherpa-onnx numpy`, download the ~228 MB model, run it, done.
+  (Model family page: [FunAudioLLM/SenseVoice](https://github.com/FunAudioLLM/SenseVoice).)
 - **Resident, not per-request**: loading the model costs 3–5 s, so the process keeps it
   loaded and answers in 0.1–1 s per sentence. The plugin starts it on first use and it exits
   by itself after `idleTimeoutSeconds`.
 - **Measured** on 24 read-aloud Chinese sentences (quiet room, USB condenser mic):
   character error rate **2.0 %** raw, **0.9 %** after a short term list; an 8 s slice
   decodes in about **0.7 s** on CPU; punctuation is produced by the model itself.
-- **A model that was measured and not chosen**: Paraformer-zh (int8) scored 2.4 % raw and
+- **A model that was measured and not chosen**: [Paraformer-zh](https://github.com/modelscope/FunASR) (int8) scored 2.4 % raw and
   0.9 % with the same term list — about 20 % slower and without punctuation, so SenseVoice
   stayed the default.
 - SenseVoice understands Chinese, English, Japanese and Korean; the reference setup pins
@@ -152,8 +154,8 @@ measured, and how to get good Chinese transcripts out of it.
 
 | Stack | How | Trade-off |
 | --- | --- | --- |
-| faster-whisper server | `transcribeUrl` | Easy, GPU or CPU; tune VAD so 1–8 s slices are not cut mid-word |
-| whisper.cpp `--server` | `transcribeUrl` (small shim for the reply shape) | Very light on CPU with quantized models; slower than SenseVoice on Chinese |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) server | `transcribeUrl` | Easy, GPU or CPU; tune VAD so 1–8 s slices are not cut mid-word |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `--server` | `transcribeUrl` (small shim for the reply shape) | Very light on CPU with quantized models; slower than SenseVoice on Chinese |
 | sherpa-onnx SenseVoice | resident line-JSON script | Best measured latency on CPU, punctuation included, ~230 MB model |
 | Any cloud ASR | `transcribeUrl` | Least setup, but the audio leaves the machine and latency varies |
 
@@ -226,7 +228,7 @@ desktop watcher can bring the window forward.
 - **API**: calls `ctx.llm.stream` with the model of the current conversation, so
   switching the model in the composer applies to the next send. Costs platform
   usage; the text leaves the machine only through DSH's own model call.
-- **local**: POSTs to an OpenAI-compatible `/v1/chat/completions` URL. When
+- **local**: POSTs to an OpenAI-compatible `/v1/chat/completions` URL — for example [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` with a [Qwen2.5](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) GGUF, [Ollama](https://ollama.com/), or LM Studio. When
   `llmScript` is set the plugin starts the server on record start (pre-warm) and
   stops it after five idle minutes; otherwise the server must be running already.
   Small local models fix names and punctuation but often copy a misheard
@@ -261,6 +263,19 @@ node test-polish.mjs    # proofreading guard and reply cleanup
 ```
 
 Both run on plain Node with no dependencies, and CI runs them on Node 22 and 24.
+
+## Links
+
+Everything the reference setup touches, so you can jump straight to the source:
+
+| Part | Link |
+| --- | --- |
+| Speech recognition runtime | [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) · [docs](https://k2-fsa.github.io/sherpa/onnx/) |
+| Reference model (SenseVoice small) | [sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17) · [FunAudioLLM/SenseVoice](https://github.com/FunAudioLLM/SenseVoice) |
+| Other models to try | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [whisper.cpp](https://github.com/ggml-org/whisper.cpp) · [Paraformer / FunASR](https://github.com/modelscope/FunASR) |
+| Voice activity detection | [Silero VAD](https://github.com/snakers4/silero-vad) |
+| Local proofreading model | [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) · [Qwen2.5](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) · [Ollama](https://ollama.com/) · [LM Studio](https://lmstudio.ai/) |
+| DSH / Cordis | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Cordis](https://github.com/cordiverse/cordis) |
 
 ## License
 

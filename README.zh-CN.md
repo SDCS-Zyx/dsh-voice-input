@@ -41,7 +41,7 @@ DeepSeek Harness（DSH）的非官方 [Cordis](https://github.com/cordiverse/cor
 | 转写服务 | 必须 | HTTP 接口或常驻 line-JSON 服务，二选一，见下文 |
 | ffmpeg | 可选 | 只有页面发压缩音频时才需要；PCM WAV 不用 |
 | TTS 服务 | 可选 | 只有唤醒应答要用 |
-| 本地对话模型 | 可选 | 只有本地整理要用，任意 OpenAI 兼容接口 |
+| 本地对话模型 | 可选 | 只有本地整理要用，任意 OpenAI 兼容接口（[llama.cpp](https://github.com/ggml-org/llama.cpp) / [Ollama](https://ollama.com/) / [LM Studio](https://lmstudio.ai/)） |
 
 ## 安装
 
@@ -105,7 +105,7 @@ bundle 自己会插入一条 `voice-input` 的配置，值是默认的。在你�
 - 请求体：16 kHz 单声道 16 位 WAV，`Content-Type: audio/wav`
 - 响应：JSON，`{"text": "..."}`（只给 `{"result": "..."}` 也认），或者 `{"ok": false, "error": "..."}`
 
-faster-whisper 的接口、whisper.cpp `--server` 外面套一层、SenseVoice 加个 FastAPI
+faster-whisper 的接口、whisper.cpp `--server` 外面套一层、[SenseVoice](https://github.com/FunAudioLLM/SenseVoice) 加个 FastAPI
 壳子，只要回这个形状都能用。
 
 ### 方式 B：常驻 line-JSON 服务
@@ -129,7 +129,7 @@ faster-whisper 的接口、whisper.cpp `--server` 外面套一层、SenseVoice �
 
 ### 参考配置
 
-- **sherpa-onnx + SenseVoice small（int8）**，纯 CPU，外面套一个常驻的小 Python 进程，
+- **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) + [SenseVoice small](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17)（int8）**，纯 CPU，外面套一个常驻的小 Python 进程，
   走上面那套 line-JSON 协议。仓库里带了一份能直接跑的：
   [`examples/asr_server.py`](examples/asr_server.py)——`pip install sherpa-onnx numpy`、
   下载约 228 MB 的模型、跑起来就行
@@ -137,7 +137,7 @@ faster-whisper 的接口、whisper.cpp `--server` 外面套一层、SenseVoice �
   拉起它，空闲超过 `idleTimeoutSeconds` 自己退出
 - **实测**（24 句真人朗读、安静房间、USB 电容麦）：字错率原始 **2.0%**，过一份短词表后
   **0.9%**；8 秒一段在 CPU 上解码约 **0.7 秒**；标点是模型自己带的
-- **测过但没选**：Paraformer-zh（int8）同样词表下 2.4% / 0.9%，慢约 20% 而且不带标点，
+- **测过但没选**：[Paraformer-zh](https://github.com/modelscope/FunASR)（int8）同样词表下 2.4% / 0.9%，慢约 20% 而且不带标点，
   所以默认还是 SenseVoice
 - SenseVoice 支持中英日韩；参考配置把语种固定在中文，因为中英混着的短句容易被判错语种
 
@@ -145,8 +145,8 @@ faster-whisper 的接口、whisper.cpp `--server` 外面套一层、SenseVoice �
 
 | 方案 | 怎么接 | 代价 |
 | --- | --- | --- |
-| faster-whisper server | `transcribeUrl` | 好接，CPU/GPU 都行；VAD 要调，别把 1~8 秒的切片从中间切碎 |
-| whisper.cpp `--server` | `transcribeUrl`（补一层回复格式） | 量化模型很轻，中文比 SenseVoice 慢 |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) server | `transcribeUrl` | 好接，CPU/GPU 都行；VAD 要调，别把 1~8 秒的切片从中间切碎 |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `--server` | `transcribeUrl`（补一层回复格式） | 量化模型很轻，中文比 SenseVoice 慢 |
 | sherpa-onnx SenseVoice | 常驻 line-JSON 脚本 | CPU 上实测延迟最低，自带标点，模型约 230 MB |
 | 云识别 | `transcribeUrl` | 最省事，但音频出门，延迟看服务商 |
 
@@ -209,7 +209,7 @@ t ?c\s*口 → Type-C 口                  正则处理空格和大小写
 - **不整理**（默认）：识别成什么就发什么
 - **API**：走 `ctx.llm.stream`，用当前对话的模型——在输入框旁边换了模型，下一次发送就生效。
   计入平台用量，文本经由 DSH 自己的模型调用出去
-- **本地**：POST 到 OpenAI 兼容的 `/v1/chat/completions`。配了 `llmScript` 的话，插件在你
+- **本地**：POST 到 OpenAI 兼容的 `/v1/chat/completions`——比如 [llama.cpp](https://github.com/ggml-org/llama.cpp) 的 `llama-server` 挂 [Qwen2.5](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) 的 GGUF、[Ollama](https://ollama.com/) 或 [LM Studio](https://lmstudio.ai/)。配了 `llmScript` 的话，插件在你
   按下麦克风时预热、空闲五分钟关掉；没配就得自己先把服务跑起来。本地小模型改专名和标点
   还行，整句被听错时多半只会原样抄
 
@@ -237,6 +237,19 @@ node test-polish.mjs    # 整理守卫和回复清洗
 ```
 
 两个脚本都是纯 Node、无依赖，CI 会在 Node 22 和 24 上各跑一遍。
+
+## 相关链接
+
+参考配置碰到的都在这里，方便直接跳：
+
+| 部分 | 链接 |
+| --- | --- |
+| 识别运行时 | [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) · [文档](https://k2-fsa.github.io/sherpa/onnx/) |
+| 参考模型（SenseVoice small） | [sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17](https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17) · [FunAudioLLM/SenseVoice](https://github.com/FunAudioLLM/SenseVoice) |
+| 还可以试的模型 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) · [whisper.cpp](https://github.com/ggml-org/whisper.cpp) · [Paraformer / FunASR](https://github.com/modelscope/FunASR) |
+| 语音活动检测 | [Silero VAD](https://github.com/snakers4/silero-vad) |
+| 本地整理模型 | [llama.cpp](https://github.com/ggml-org/llama.cpp)（`llama-server`） · [Qwen2.5](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) · [Ollama](https://ollama.com/) · [LM Studio](https://lmstudio.ai/) |
+| DSH / Cordis | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [Cordis](https://github.com/cordiverse/cordis) |
 
 ## 许可证
 
