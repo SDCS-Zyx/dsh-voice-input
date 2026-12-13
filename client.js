@@ -124,6 +124,30 @@ window.__ModuleLoader__.load({
       sent: '已发送',
       sendFallback: '这个 DSH 版本没有发送接口，文字已填进输入框',
       polishLog: '每次整理都记在插件的 polish 日志里',
+      qStart: '语音回答问题',
+      qHint: '说「第一个」选选项，说一段话当自定义答案，说「提交」交卷；句尾带收尾词也会直接提交',
+      qSelected: '已选：{label}',
+      qChecked: '已勾选：{label}',
+      qFilled: '已填进答案：{text}',
+      qSubmitted: '已提交',
+      qNext: '已到下一题',
+      qSkipped: '已跳过这题',
+      qPrev: '回到上一题',
+      qNav: '已翻到下一题',
+      qNavEdge: '已经是这头了',
+      qNoSubmit: '现在没有能提交的答案',
+      qNoCard: '问题卡片已经关掉了',
+      qLocked: '这组问题现在不能回答（已回答过或正在提交）',
+      qNoAnswer: '没对上选项，也没有可填的答案框',
+      qExpand: '问题卡片收起来了，先点开再说话',
+      qSettingsNote: '遇到要选选项的问题时，卡片右上角会多一个麦克风：说「第二个」选选项、说一段话当自定义答案、说「提交」交卷；句尾带收尾词也会直接提交。',
+      qToggle: '问题卡片用语音回答',
+      qListening: '正在听…',
+      qTranscribing: '识别中…',
+      qHintShort: '语音回答：说选项或一句话',
+      qPlanHint: '计划审阅：说「同意」或「要求修改」',
+      qPlanApprove: '已同意执行',
+      qPlanDiscuss: '已要求修改',
     };
 
     const EN = {
@@ -193,6 +217,30 @@ window.__ModuleLoader__.load({
       sent: 'Sent',
       sendFallback: 'This DSH version has no send action; the text is in the composer',
       polishLog: 'Every polish run is logged in the plugin polish log',
+      qStart: 'Answer by voice',
+      qHint: 'Say "the second one" to pick an option, say a sentence to fill the custom answer, or say "submit"; saying the end word submits too',
+      qSelected: 'Selected: {label}',
+      qChecked: 'Checked: {label}',
+      qFilled: 'Filled in: {text}',
+      qSubmitted: 'Submitted',
+      qNext: 'Moved to the next question',
+      qSkipped: 'Question skipped',
+      qPrev: 'Back to the previous question',
+      qNav: 'Moved to the next question',
+      qNavEdge: 'Already at the edge',
+      qNoSubmit: 'Nothing to submit yet',
+      qNoCard: 'The question card is already closed',
+      qLocked: 'This question cannot be answered now (already answered or submitting)',
+      qNoAnswer: 'No option matched and there is no answer field',
+      qExpand: 'The question card is collapsed — expand it first',
+      qSettingsNote: 'While an ask_user_question card is open, a second mic docks above it: say "the second one" to pick an option, say a sentence to fill the custom answer, or say "submit"; the end word submits too.',
+      qToggle: 'Answer question cards by voice',
+      qListening: 'Listening…',
+      qTranscribing: 'Transcribing…',
+      qHintShort: 'Voice answer: say an option or a sentence',
+      qPlanHint: 'Plan review: say "approve" or "request changes"',
+      qPlanApprove: 'Approved',
+      qPlanDiscuss: 'Changes requested',
     };
 
     const CSS = [
@@ -207,7 +255,23 @@ window.__ModuleLoader__.load({
       '.dsvi-time{font-size:11px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em}',
       '.dsvi-spin{width:10px;height:10px;border-radius:50%;border:1.5px solid currentColor;border-top-color:transparent;animation:dsvi-spin .8s linear infinite}',
       '.dsvi-wake{width:5px;height:5px;border-radius:50%;background:#1f9d55;animation:dsvi-listen 2.6s ease-in-out infinite}',
-      '.dsvi-tip{position:absolute;right:0;bottom:calc(100% + 6px);z-index:6;max-width:280px;padding:6px 9px;border-radius:8px;background:var(--dsw-alias-bg-overlay,#fff);border:.5px solid var(--dsw-alias-border-l2);box-shadow:0 4px 18px rgba(0,0,0,.14);color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;white-space:normal;pointer-events:none}',
+      '.dsvi-tip{position:absolute;right:0;bottom:calc(100% + 9px);z-index:6;width:max-content;max-width:264px;padding:6px 11px;border-radius:10px;background:var(--dsw-alias-bg-overlay,#fff);border:.5px solid var(--dsw-alias-border-l2);box-shadow:0 8px 24px rgba(0,0,0,.2);color:var(--dsw-alias-label-primary);font-size:12px;line-height:17px;white-space:normal;word-break:break-word;pointer-events:none}',
+      '.dsvi-tip::after{content:"";position:absolute;right:12px;top:calc(100% - 4px);width:8px;height:8px;transform:rotate(45deg);background:inherit;border-right:.5px solid var(--dsw-alias-border-l2);border-bottom:.5px solid var(--dsw-alias-border-l2)}',
+      '.dsvi-qhost{position:fixed;left:0;top:0;z-index:60;pointer-events:none}',
+      '.dsvi-qhost:not([data-active]){display:none}',
+      '.dsvi-qhost .dsvi-wrap{pointer-events:auto}',
+      '.dsvi-qhost .dsvi-btn{height:34px;min-width:34px;padding:0 8px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);box-shadow:0 2px 10px rgba(0,0,0,.16);color:var(--dsw-alias-label-primary)}',
+      '.dsvi-qhost .dsvi-btn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-3)}',
+      /* The docked mic styles above must not flatten the recording state: repeat it with equal weight. */
+      '.dsvi-qhost .dsvi-btn-recording{background:rgba(229,72,77,.16);border-color:rgba(229,72,77,.55);color:#e5484d;animation:dsvi-ring 1.4s ease-out infinite}',
+      '.dsvi-qhost .dsvi-btn-recording:hover:not(:disabled){background:rgba(229,72,77,.22);color:#e5484d}',
+      '.dsvi-qhost .dsvi-btn-recording .dsvi-dot{width:9px;height:9px}',
+      '.dsvi-qhost .dsvi-btn-recording .dsvi-time{font-size:12px;font-weight:600;letter-spacing:.04em}',
+      '.dsvi-qhost .dsvi-spin{width:14px;height:14px;border-width:2px}',
+      '.dsvi-qdock{position:relative;display:inline-flex;align-items:center}',
+      '.dsvi-qstate{position:absolute;right:calc(100% + 6px);top:50%;transform:translateY(-50%);white-space:nowrap;padding:4px 9px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-overlay,#fff);box-shadow:0 2px 10px rgba(0,0,0,.14);color:var(--dsw-alias-label-primary);font-size:12px;line-height:16px}',
+      '.dsvi-qstate-rec{background:#e5484d;border-color:#e5484d;color:#fff;animation:dsvi-listen 1.2s ease-in-out infinite}',
+      '.dsvi-qstate-hint{color:var(--dsw-alias-label-secondary)}',
       '.dsvi-settings{display:flex;flex-direction:column;gap:14px;padding:4px 0;max-width:760px;color:var(--dsw-alias-label-primary)}',
       '.dsvi-title{margin:0;font-size:14px;font-weight:500;line-height:22px}',
       '.dsvi-lead{margin:0;font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary)}',
@@ -227,6 +291,7 @@ window.__ModuleLoader__.load({
       '@keyframes dsvi-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.78)}}',
       '@keyframes dsvi-spin{to{transform:rotate(360deg)}}',
       '@keyframes dsvi-listen{0%,100%{opacity:1}50%{opacity:.25}}',
+      '@keyframes dsvi-ring{0%{box-shadow:0 0 0 2px rgba(229,72,77,.35),0 2px 12px rgba(229,72,77,.2)}100%{box-shadow:0 0 0 12px rgba(229,72,77,0),0 2px 12px rgba(229,72,77,.2)}}',
     ].join('');
 
     /* ── settings store ─────────────────────────────────────────────────── */
@@ -254,6 +319,8 @@ window.__ModuleLoader__.load({
       polishMode: 'off',
       polishAccel: 'gpu',
       polishLog: false,
+      /* Answer an ask_user_question card with the docked mic (2026-12-13). */
+      questionVoiceEnabled: true,
     };
 
     /** Saved defaults from older revisions follow the current shipped default. */
@@ -440,6 +507,24 @@ window.__ModuleLoader__.load({
     };
 
     let wakeCached = { running: false, suspended: false, pending: 0, level: 0, error: '', notice: '' };
+
+    /**
+     * Composer mic and the question-panel mic can overlap for one commit while a
+     * question takes over the composer; the wake stream is shared, so it only
+     * stops when the last mic that wants it unmounts.
+     */
+    const wakeWatchers = new Set();
+
+    /**
+     * One wake handler per mounted mic, newest last: a mic that takes the
+     * composer seat does not unset the previous owner's handler, so whichever
+     * stays mounted still answers the wake word.
+     */
+    const wakeHandlers = [];
+
+    function publishWakeHandler() {
+      wake.onWake = wakeHandlers.length === 0 ? null : wakeHandlers[wakeHandlers.length - 1];
+    }
 
     function emitWake() {
       wakeCached = {
@@ -1218,6 +1303,8 @@ function createDictationApi(host) {
         starting: false,
         disposed: false,
       });
+      /* Identity of this mounted mic in the shared wake-stream roster. */
+      const watcherToken = React.useRef({});
 
       const setUiPhase = React.useCallback((next) => {
         live.current.phase = next;
@@ -1421,7 +1508,8 @@ function createDictationApi(host) {
 
       /* Wake listening belongs to this session's composer: start/stop with the settings. */
       React.useEffect(() => {
-        wake.onWake = () => {
+        const token = watcherToken.current;
+        const handler = () => {
           if (live.current.phase !== 'idle') {
             resumeWake();
             return;
@@ -1434,11 +1522,21 @@ function createDictationApi(host) {
           setTip(t('waking'));
           void startRecording('toggle', stream);
         };
-        if (voice.wakeEnabled) void startWake();
-        else stopWake();
-        return () => {
-          wake.onWake = null;
+        wakeHandlers.push(handler);
+        publishWakeHandler();
+        if (voice.wakeEnabled) {
+          wakeWatchers.add(token);
+          if (wakeWatchers.size === 1) void startWake();
+        } else {
+          wakeWatchers.delete(token);
           stopWake();
+        }
+        return () => {
+          const at = wakeHandlers.indexOf(handler);
+          if (at >= 0) wakeHandlers.splice(at, 1);
+          publishWakeHandler();
+          /* Another mic (the question panel) may still want the shared stream. */
+          if (wakeWatchers.delete(token) && wakeWatchers.size === 0) stopWake();
         };
       }, [startRecording, t, voice.wakeDeviceId, voice.wakeEnabled, voice.wakeFollowRecord]);
 
@@ -1459,7 +1557,8 @@ function createDictationApi(host) {
       React.useEffect(() => {
         voiceToggle.current = toggle;
         return () => {
-          voiceToggle.current = null;
+          /* The question-panel mic may have published its own toggle already. */
+          if (voiceToggle.current === toggle) voiceToggle.current = null;
         };
       }, [toggle]);
 
@@ -1556,6 +1655,697 @@ function createDictationApi(host) {
         busy ? h('span', { className: 'dsvi-spin' }) : null,
         !recording && !busy && listening ? h('span', { className: 'dsvi-wake' }) : null),
         tip === null ? null : h('span', { className: 'dsvi-tip', role: 'status' }, tip));
+    }
+
+    /* ── answering a question card by voice ─────────────────────────────── */
+
+    /**
+     * `ask_user_question` takes over the composer seat, which unmounts the
+     * composer mic. This layer docks one more MicButton above the question card
+     * and routes each transcript into the card: an ordinal ("第二个") or an
+     * option label selects, anything else becomes the custom answer, and the
+     * submit/skip/navigation words drive the footer. Clicking the card's own
+     * controls keeps its draft store authoritative, so the panel, the countdown
+     * and the submit path stay exactly what the core plugin renders
+     * when the option card takes the composer seat.
+     */
+    const QUESTION_CARD_SELECTOR = '[data-question-key],[data-plan-review-key]';
+    /** Gap between two programmatic option clicks: the panel re-renders in between. */
+    const PICK_GAP_MS = 60;
+
+    const CN_DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+    /** Spoken lead-ins and trailing particles around a pick ("那就选第二个吧"). */
+    const PICK_LEAD = /^(?:请|帮我|那就|那么就|那么|我就|我要|我|要|想要|就|选择|选|挑|用|拿|点|按)+/;
+    const PICK_TAIL = /(?:吧|呢|啊|呀|哦|嘛|了|就行|就可以|好不好|好啦)+$/;
+    const PICK_UNIT = /(?:个|项|条|号|题|选项|方案|路)+$/;
+
+    /**
+     * Normalize a transcript or a label for matching: full-width forms folded,
+     * lower case, punctuation and whitespace dropped.
+     * @param text - transcript or label.
+     * @returns comparable text.
+     */
+    function normalizeSpeech(text) {
+      return String(text ?? '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+    }
+
+    /**
+     * Drop the spoken lead-ins and particles that never carry meaning here.
+     * @param text - transcript.
+     * @returns comparable text without the filler edges.
+     */
+    function stripSpeechFillers(text) {
+      return normalizeSpeech(text).replace(PICK_LEAD, '').replace(PICK_TAIL, '');
+    }
+
+    /**
+     * Read one spoken ordinal: "第二个", "第 2 个", "选二", "二" or "2".
+     * @param raw - one pick fragment of the transcript.
+     * @returns the 1-based ordinal, or null when the fragment is not one.
+     */
+    function parseOrdinal(raw) {
+      const text = stripSpeechFillers(raw).replace(/^第/, '').replace(PICK_UNIT, '').replace(/^第/, '');
+      if (/^[0-9]{1,2}$/.test(text)) return Number(text);
+      if (text.length === 1 && Object.prototype.hasOwnProperty.call(CN_DIGITS, text)) return CN_DIGITS[text];
+      return null;
+    }
+
+    /**
+     * Read a whole transcript as one or more option picks ("第一个和第三个").
+     * @param utterance - transcript.
+     * @param optionCount - options currently shown.
+     * @returns 0-based indexes, or null when the transcript is not a pick.
+     */
+    function parseSelection(utterance, optionCount) {
+      if (!Number.isInteger(optionCount) || optionCount <= 0) return null;
+      const parts = normalizeSpeech(utterance)
+        .split(/(?:或者|还是|以及|还有|和|跟|与|及|、)/)
+        .filter((part) => part !== '');
+      if (parts.length === 0 || parts.length > optionCount) return null;
+      const picked = [];
+      for (const part of parts) {
+        const ordinal = parseOrdinal(part);
+        if (ordinal === null || ordinal < 1 || ordinal > optionCount) return null;
+        if (!picked.includes(ordinal - 1)) picked.push(ordinal - 1);
+      }
+      return picked;
+    }
+
+    /** Footer words that are not an answer: send, skip, and paging. */
+    const VOICE_COMMANDS = [
+      ['submit', /^(?:提交|提交答案|交卷|确定|确认|发送|就这样|就这个|好了|好|可以了|没问题|ok|okay|yes|send|submit)$/],
+      ['skip', /^(?:跳过|跳过这个|跳过这题|跳过这道|skip)$/],
+      ['prev', /^(?:上一题|上一个|上一条|往回|往前|back|previous)$/],
+      ['next', /^(?:下一题|下一个|下一条|next)$/],
+    ];
+
+    /**
+     * Read a footer command out of a transcript.
+     * @param utterance - transcript.
+     * @returns command name, or null.
+     */
+    function readCommand(utterance) {
+      const raw = normalizeSpeech(utterance);
+      const soft = stripSpeechFillers(utterance);
+      for (const [name, pattern] of VOICE_COMMANDS) {
+        if (pattern.test(raw) || pattern.test(soft)) return name;
+      }
+      return null;
+    }
+
+    /**
+     * Score every option label against a transcript.
+     * @param utterance - transcript.
+     * @param labels - option labels as the card shows them.
+     * @returns matches sorted best first.
+     */
+    function matchOptionLabels(utterance, labels) {
+      const raw = normalizeSpeech(utterance);
+      const soft = stripSpeechFillers(utterance);
+      const hits = [];
+      labels.forEach((label, index) => {
+        const normalized = normalizeSpeech(label);
+        if (normalized === '') return;
+        if (raw === normalized || soft === normalized) {
+          hits.push({ index, score: 1000 + normalized.length });
+          return;
+        }
+        if (normalized.length >= 2 && raw.includes(normalized)) {
+          hits.push({ index, score: 400 + normalized.length });
+          return;
+        }
+        if (normalized.length >= 2 && raw.length >= 2 && normalized.includes(raw)) {
+          hits.push({ index, score: 300 + raw.length });
+        }
+      });
+      hits.sort((left, right) => right.score - left.score);
+      return hits;
+    }
+
+    /**
+     * The question card currently in the composer seat.
+     * @returns the card element, or null when no question is open.
+     */
+    function readQuestionCard() {
+      const cards = document.querySelectorAll(QUESTION_CARD_SELECTOR);
+      for (const card of cards) {
+        if (!card.isConnected) continue;
+        /* a card kept mounted in a hidden pane is not the one to answer */
+        if (typeof card.checkVisibility === 'function' && !card.checkVisibility()) continue;
+        return card;
+      }
+      return null;
+    }
+
+    /**
+     * @param card - question card element.
+     * @returns the panel's request key.
+     */
+    function cardKeyOf(card) {
+      return card.getAttribute('data-question-key') ?? card.getAttribute('data-plan-review-key') ?? '';
+    }
+
+    /**
+     * Session from a card key (`question:<sessionId>:<callId>`); empty when the
+     * request carried no tool call. Only used so API polish follows the
+     * conversation's model.
+     * @param key - card key.
+     * @returns session id or ''.
+     */
+    function sessionIdOfKey(key) {
+      const parts = String(key).split(':');
+      return parts.length >= 3 && parts[0] === 'question' ? parts[1] : '';
+    }
+
+    /**
+     * The visible card inside the frame: the frame spans the whole composer
+     * width, so anchoring to it would put the mic at the window edge instead of
+     * next to the question.
+     * @param card - question card frame element.
+     * @returns the card's section, or the frame when it has none.
+     */
+    function panelOf(card) {
+      const section = card.querySelector('section');
+      return section === null ? card : section;
+    }
+
+    /**
+     * @param card - question card element.
+     * @returns option buttons with their display label and checked state.
+     */
+    function optionEntries(card) {
+      return Array.from(card.querySelectorAll('button[role="radio"],button[role="checkbox"]')).map((el) => ({
+        el,
+        label: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim(),
+        checked: el.getAttribute('aria-checked') === 'true',
+      }));
+    }
+
+    /**
+     * Split the card's footer into its pager and its action buttons.
+     * @param card - question card element.
+     * @returns both groups, or null for a card without a footer.
+     */
+    function footerParts(card) {
+      const footer = card.querySelector('footer');
+      if (footer === null) return null;
+      const actionsBox = footer.lastElementChild;
+      const pagerBox = footer.firstElementChild;
+      const buttonsIn = (box) => (box === null ? [] : Array.from(box.querySelectorAll('button')));
+      return {
+        pager: pagerBox === null || pagerBox === actionsBox ? [] : buttonsIn(pagerBox),
+        actions: buttonsIn(actionsBox),
+      };
+    }
+
+    /**
+     * @param el - element to activate.
+     * @returns whether the click was delivered (disabled controls are skipped).
+     */
+    function clickElement(el) {
+      if (!el || el.disabled) return false;
+      el.click();
+      return true;
+    }
+
+    /**
+     * Write a textarea's value the way React's controlled onChange expects it.
+     * @param el - the answer field.
+     * @param value - new value.
+     */
+    function setTextareaValue(el, value) {
+      const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
+      if (descriptor && typeof descriptor.set === 'function') descriptor.set.call(el, value);
+      else el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    /**
+     * Fill `{name}` holes in a localized line.
+     * @param t - locale lookup.
+     * @param key - locale key.
+     * @param vars - values by hole name.
+     * @returns the line to display.
+     */
+    function formatSpeechMessage(t, key, vars) {
+      let line = t(key);
+      if (vars === undefined) return line;
+      for (const name of Object.keys(vars)) {
+        line = line.split('{' + name + '}').join(String(vars[name]));
+      }
+      return line;
+    }
+
+    /**
+     * Route one transcript to the open question card.
+     * @param t - locale lookup for the tip text.
+     * @returns the router: `answer` maps a transcript to a locale key and holes.
+     */
+    function createQuestionAnswerer(t) {
+      const result = (localeKey, vars) => ({ localeKey, vars });
+
+      function clickPicks(entries, indexes) {
+        const queue = indexes.slice();
+        const first = queue.shift();
+        if (first === undefined || !clickElement(entries[first].el)) return result('qNoAnswer');
+        if (queue.length > 0) {
+          /* One click per task: the panel derives its draft from the last
+           * render, so a second synchronous click starts from the pre-click
+           * state and overwrites the first. */
+          const cardAtStart = readQuestionCard();
+          const key = cardAtStart === null ? '' : cardKeyOf(cardAtStart);
+          const step = () => {
+            const next = queue.shift();
+            if (next === undefined) return;
+            const card = readQuestionCard();
+            if (card === null || cardKeyOf(card) !== key) return;
+            /* The card re-renders between picks; the stored node may be gone. */
+            let entry = entries[next];
+            if (entry === undefined || !entry.el.isConnected) {
+              const label = entry === undefined ? '' : normalizeSpeech(entry.label);
+              entry = optionEntries(card).find((item) => normalizeSpeech(item.label) === label);
+            }
+            if (entry !== undefined && clickElement(entry.el)) window.setTimeout(step, PICK_GAP_MS);
+          };
+          window.setTimeout(step, PICK_GAP_MS);
+        }
+        const label = indexes.map((index) => entries[index].label).join('、');
+        return indexes.length > 1 ? result('qChecked', { label }) : result('qSelected', { label });
+      }
+
+      function appendAnswer(text) {
+        const card = readQuestionCard();
+        const field = card === null ? null : card.querySelector('textarea');
+        if (field === null || field.disabled) return false;
+        const current = field.value;
+        const spaced = current !== '' && /[A-Za-z0-9]$/.test(current) && /^[A-Za-z0-9]/.test(text);
+        setTextareaValue(field, current + (spaced ? ' ' : '') + text);
+        return true;
+      }
+
+      function runCommand(card, command) {
+        const parts = footerParts(card);
+        if (command === 'submit') {
+          const submit = parts === null ? undefined : parts.actions[parts.actions.length - 1];
+          if (submit === undefined || !clickElement(submit)) return result('qNoSubmit');
+          return /下一|next/i.test(submit.textContent ?? '') ? result('qNext') : result('qSubmitted');
+        }
+        if (command === 'skip') {
+          const skip = parts === null ? undefined : parts.actions[0];
+          return clickElement(skip) ? result('qSkipped') : result('qNoSubmit');
+        }
+        const button = parts === null ? undefined : parts.pager[command === 'prev' ? 0 : 1];
+        if (!clickElement(button)) return result('qNavEdge');
+        return command === 'prev' ? result('qPrev') : result('qNav');
+      }
+
+      function answerQuestion(card, text) {
+        const entries = optionEntries(card);
+        const labels = entries.map((entry) => entry.label);
+        const multi = entries.length > 0 && entries[0].el.getAttribute('role') === 'checkbox';
+        const field = card.querySelector('textarea');
+        const parts = footerParts(card);
+        /* A collapsed card renders only its header strip: nothing to answer yet. */
+        if (entries.length === 0 && field === null && parts === null) return result('qExpand');
+        const locked = entries.length > 0
+          ? entries.every((entry) => entry.el.disabled)
+          : field === null || field.disabled;
+        if (locked) return result('qLocked');
+
+        const normalized = normalizeSpeech(text);
+        const soft = stripSpeechFillers(text);
+        const exact = labels.findIndex((label) => {
+          const candidate = normalizeSpeech(label);
+          return candidate !== '' && (candidate === normalized || candidate === soft);
+        });
+        if (exact >= 0) return clickPicks(entries, [exact]);
+
+        const command = readCommand(text);
+        if (command !== null) return runCommand(card, command);
+
+        const picked = parseSelection(text, entries.length);
+        /* One pick for a single-select question: a second click would land on
+         * the question the card already advanced to. */
+        if (picked !== null) return clickPicks(entries, multi ? picked : picked.slice(0, 1));
+
+        const hits = matchOptionLabels(text, labels);
+        if (hits.length > 0) {
+          const best = hits[0];
+          /* One sentence naming two options ("甲还是乙") does not say which one
+           * is the choice, so it becomes text instead of a guess. */
+          const rival = hits.some((hit) => hit.index !== best.index && best.score - hit.score < 50);
+          if (!multi && rival && best.score < 900) {
+            if (appendAnswer(text)) return result('qFilled', { text: text.trim().slice(0, 24) });
+            return result('qNoAnswer');
+          }
+          return clickPicks(entries, multi ? hits.map((hit) => hit.index) : [best.index]);
+        }
+
+        if (appendAnswer(text)) return result('qFilled', { text: text.trim().slice(0, 24) });
+        return result('qNoAnswer');
+      }
+
+      function answerPlan(card, text) {
+        const buttons = Array.from(card.querySelectorAll('footer button'));
+        if (buttons.length === 0) return result('qNoSubmit');
+        const discuss = buttons[0];
+        const approve = buttons[buttons.length - 1];
+        const raw = normalizeSpeech(text);
+        const soft = stripSpeechFillers(text);
+        const approveWords = /^(?:同意|同意执行|批准|通过|可以|行|approve|yes|ok|okay)$/;
+        const discussWords = /^(?:要求修改|修改|讨论|退回|不同意|拒绝|不行|decline|reject|no)$/;
+        const approveText = normalizeSpeech(approve.textContent ?? '');
+        const discussText = normalizeSpeech(discuss.textContent ?? '');
+        const wantsApprove = approveWords.test(raw) || approveWords.test(soft)
+          || (raw.length >= 2 && approveText.includes(raw));
+        const wantsDiscuss = discussWords.test(raw) || discussWords.test(soft)
+          || (raw.length >= 2 && discussText.includes(raw));
+        if (wantsApprove && !wantsDiscuss) return clickElement(approve) ? result('qPlanApprove') : result('qNoSubmit');
+        if (wantsDiscuss && !wantsApprove) return clickElement(discuss) ? result('qPlanDiscuss') : result('qNoSubmit');
+        return result('qPlanHint');
+      }
+
+      return {
+        /**
+         * @param text - one transcript segment.
+         * @returns locale key and holes for the tip shown afterwards.
+         */
+        answer(text) {
+          const card = readQuestionCard();
+          if (card === null) return result('qNoCard');
+          if (card.hasAttribute('data-plan-review-key')) return answerPlan(card, text);
+          return answerQuestion(card, text);
+        },
+      };
+    }
+
+    /**
+     * Draft mirror read by MicButton's auto-send path: the custom answer text, or
+     * the last utterance when the answer was a pick, so a sentence-final end word
+     * still submits instead of reporting an empty draft.
+     * @returns store with a selector hook shaped like the composer's `useInput`.
+     */
+    function createDraftMirror() {
+      let text = '';
+      let snapshot = { draft: '' };
+      const listeners = new Set();
+      const subscribe = (listener) => {
+        listeners.add(listener);
+        return () => { listeners.delete(listener); };
+      };
+      const read = () => snapshot;
+      const write = (next) => {
+        if (next === text) return;
+        text = next;
+        snapshot = { draft: text };
+        for (const listener of Array.from(listeners)) listener();
+      };
+      function useInput(selector) {
+        const state = React.useSyncExternalStore(subscribe, read, read);
+        return typeof selector === 'function' ? selector(state) : state;
+      }
+      return { write, useInput, reset: () => { write(''); } };
+    }
+
+    /**
+     * Synthetic composer actions handed to the second MicButton: a transcript
+     * becomes a card answer instead of composer text.
+     * @param deps - locale lookup, draft mirror, flush and countdown freeze.
+     * @returns the input actions the composer slot would have provided.
+     */
+    function createQuestionActions(deps) {
+      const answerer = createQuestionAnswerer(deps.t);
+      let message = '';
+      return {
+        /** Tip text for the last handled utterance. */
+        lastMessage() { return message; },
+        /** Kept so MicButton takes its insert path instead of the draft fallback. */
+        captureInsertion() { return { voice: true }; },
+        insertText(text) {
+          const outcome = answerer.answer(text);
+          message = formatSpeechMessage(deps.t, outcome.localeKey, outcome.vars);
+          deps.engage();
+          const card = readQuestionCard();
+          const field = card === null ? null : card.querySelector('textarea');
+          const filled = outcome.localeKey === 'qFilled' && field !== null ? field.value : '';
+          deps.draft.write(filled !== '' ? filled : String(text).trim() || message);
+          /* Best effort: MicButton's auto-send reads the draft through the last
+           * render, and this flush gets it there before the send runs. */
+          if (typeof deps.flush === 'function') {
+            try {
+              deps.flush();
+            } catch (error) {
+              /* React refuses a nested flush; the next render lands anyway */
+            }
+          }
+          return true;
+        },
+        setDraft(text) {
+          const card = readQuestionCard();
+          const field = card === null ? null : card.querySelector('textarea');
+          if (field === null || field.disabled) return;
+          const picked = optionEntries(card).some((entry) => entry.checked);
+          /* An option stands and the custom field is empty: polish must not replace it. */
+          if (picked && field.value.trim() === '') return;
+          setTextareaValue(field, String(text));
+          deps.draft.write(String(text));
+        },
+        submit() {
+          const card = readQuestionCard();
+          if (card === null) return;
+          if (card.hasAttribute('data-plan-review-key')) {
+            const buttons = Array.from(card.querySelectorAll('footer button'));
+            if (buttons.length > 0) clickElement(buttons[buttons.length - 1]);
+            return;
+          }
+          const parts = footerParts(card);
+          if (parts !== null && parts.actions.length > 0) clickElement(parts.actions[parts.actions.length - 1]);
+        },
+      };
+    }
+
+    /**
+     * The mic docked above a question card. A status pill mirrors the button's
+     * own state classes, so "is it recording?" is answerable without staring at
+     * a small icon.
+     * @param props - actions, locale override, draft hook and session id.
+     * @returns the mic with its state label.
+     */
+    function QuestionMic(props) {
+      const dock = React.useRef(null);
+      const [phase, setPhase] = React.useState('idle');
+      /* The hint pill shows once per card so the dock is noticed at all. */
+      const [hinting, setHinting] = React.useState(true);
+      React.useEffect(() => {
+        const timer = window.setTimeout(() => { setHinting(false); }, 6000);
+        return () => window.clearTimeout(timer);
+      }, []);
+      React.useEffect(() => {
+        const node = dock.current;
+        if (node === null) return undefined;
+        const read = () => {
+          const button = node.querySelector('button.dsvi-btn');
+          if (button === null) {
+            setPhase('idle');
+            return;
+          }
+          if (button.classList.contains('dsvi-btn-recording')) setPhase('recording');
+          else if (button.querySelector('.dsvi-spin') !== null) setPhase('busy');
+          else setPhase('idle');
+        };
+        read();
+        const observer = new MutationObserver(read);
+        observer.observe(node, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+        return () => observer.disconnect();
+      }, []);
+      const label = phase === 'recording'
+        ? props.t('qListening')
+        : phase === 'busy' ? props.t('qTranscribing') : hinting ? props.t('qHintShort') : '';
+      const tone = phase === 'recording'
+        ? ' dsvi-qstate-rec'
+        : phase === 'idle' ? ' dsvi-qstate-hint' : '';
+      return h('span', { className: 'dsvi-qdock', ref: dock },
+        h(MicButton, {
+          inputActions: props.actions,
+          t: props.t,
+          useInput: props.useInput,
+          sessionId: props.sessionId,
+        }),
+        label === '' ? null : h('span', {
+          className: 'dsvi-qstate' + tone,
+          role: 'status',
+        }, label));
+    }
+
+    /**
+     * Watch for a question card and keep one voice mic docked above it. The card
+     * is found in the DOM (its own `data-question-key`), so this needs no slot
+     * inside a plugin that does not declare one.
+     * @param ctx - client context, used only to reach the pending-interaction source.
+     * @param t - locale lookup.
+     * @returns disposer.
+     */
+    function installQuestionVoice(ctx, t) {
+      if (typeof document === 'undefined' || document.body === null) return () => {};
+      let client = null;
+      let flush = null;
+      try {
+        client = require('react-dom/client');
+        const reactDom = require('react-dom');
+        const flushSync = reactDom !== null && reactDom !== undefined && typeof reactDom.flushSync === 'function'
+          ? reactDom.flushSync
+          : null;
+        if (flushSync !== null) flush = () => { flushSync(() => {}); };
+      } catch (error) {
+        console.warn('[voice-input] question answers need react-dom', error);
+        return () => {};
+      }
+      if (client === null || typeof client.createRoot !== 'function') return () => {};
+
+      const layer = document.createElement('div');
+      layer.className = 'dsvi-qhost';
+      document.body.appendChild(layer);
+      const root = client.createRoot(layer);
+      const draft = createDraftMirror();
+      /* A timed question freezes its countdown once the user starts answering. */
+      const engage = () => {
+        try {
+          const ui = typeof ctx.get === 'function' ? ctx.get('uiSession') : undefined;
+          if (ui === undefined || ui === null || ui.sessionStatus === undefined) return;
+          const statuses = ui.sessionStatus.getSnapshot();
+          if (statuses === undefined || statuses === null) return;
+          const card = readQuestionCard();
+          if (card === null) return;
+          const key = cardKeyOf(card);
+          for (const status of statuses.values()) {
+            const pending = status === undefined || status === null ? undefined : status.pendingInteraction;
+            if (pending !== undefined && pending !== null && pending.key === key && typeof pending.engage === 'function') {
+              pending.engage();
+            }
+          }
+        } catch (error) {
+          /* the card keeps its own countdown */
+        }
+      };
+      const actions = createQuestionActions({ t, draft, engage, flush });
+      const micT = (key, vars) => {
+        if (key === 'start') return t('qStart');
+        if (key === 'hintIdle') return t('qHint');
+        if (key === 'noComposer') return t('qNoCard');
+        if (key === 'inserted') {
+          const message = actions.lastMessage();
+          return message === '' ? t('inserted') : message;
+        }
+        return t(key, vars);
+      };
+
+      let currentCard = null;
+      let currentPanel = null;
+      let renderedKey = null;
+      let scheduled = false;
+
+      function position() {
+        const card = currentCard;
+        if (card === null || !card.isConnected) {
+          layer.removeAttribute('data-active');
+          return;
+        }
+        const panel = panelOf(card);
+        const rect = panel.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) {
+          layer.removeAttribute('data-active');
+          return;
+        }
+        const size = 38;
+        let left = Math.round(rect.right - size - 4);
+        let top = Math.round(rect.top - size - 6);
+        if (top < 8) {
+          /* A card taller than the viewport: sit beside it, or below its header. */
+          if (rect.right + size + 12 <= window.innerWidth) {
+            left = Math.round(rect.right + 8);
+            top = Math.round(rect.top + 4);
+          } else {
+            top = Math.round(rect.top + 44);
+          }
+        }
+        left = Math.max(8, Math.min(left, window.innerWidth - size - 8));
+        layer.style.transform = 'translate(' + String(left) + 'px,' + String(top) + 'px)';
+        layer.setAttribute('data-active', '');
+      }
+
+      function sync() {
+        scheduled = false;
+        const card = getSettings().questionVoiceEnabled === false ? null : readQuestionCard();
+        if (card !== currentCard) {
+          currentCard = card;
+          currentPanel = null;
+        }
+        if (card === null) {
+          layer.removeAttribute('data-active');
+          if (renderedKey !== null) {
+            renderedKey = null;
+            root.render(null);
+          }
+          return;
+        }
+        const panel = panelOf(card);
+        if (panel !== currentPanel) {
+          currentPanel = panel;
+          if (sizer !== null) {
+            sizer.disconnect();
+            sizer.observe(panel);
+          }
+        }
+        position();
+        const key = cardKeyOf(card);
+        if (key === renderedKey) return;
+        renderedKey = key;
+        draft.reset();
+        root.render(h(QuestionMic, {
+          key,
+          actions,
+          t: micT,
+          useInput: draft.useInput,
+          sessionId: sessionIdOfKey(key),
+        }));
+      }
+
+      function schedule() {
+        if (scheduled) return;
+        scheduled = true;
+        window.requestAnimationFrame(sync);
+      }
+
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (layer.contains(record.target)) continue;
+          schedule();
+          return;
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      const sizer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { position(); }) : null;
+      const reposition = () => { position(); };
+      window.addEventListener('resize', reposition);
+      document.addEventListener('scroll', reposition, true);
+      /* Turning the setting off hides the dock without a page reload. */
+      const offSettings = subscribeSettings(() => { schedule(); });
+
+      sync();
+
+      return () => {
+        observer.disconnect();
+        offSettings();
+        if (sizer !== null) sizer.disconnect();
+        window.removeEventListener('resize', reposition);
+        document.removeEventListener('scroll', reposition, true);
+        try {
+          root.unmount();
+        } catch (error) {
+          /* the root may already be gone with the page */
+        }
+        layer.remove();
+      };
     }
 
     /* ── settings section ───────────────────────────────────────────────── */
@@ -1779,7 +2569,15 @@ function createDictationApi(host) {
             + (wakeState.error ? '：' + wakeState.error : ''))),
 
         h('div', { className: 'dsvi-group' },
-          h('p', { className: 'dsvi-note' }, t('hintIdle'))),
+          h('label', { className: 'dsvi-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: voice.questionVoiceEnabled !== false,
+              onChange: (event) => updateSettings({ questionVoiceEnabled: event.target.checked }),
+            }),
+            h('span', null, t('qToggle'))),
+          h('p', { className: 'dsvi-note' }, t('hintIdle')),
+          h('p', { className: 'dsvi-note' }, t('qSettingsNote'))),
       ];
       return h('div', { className: 'dsvi-settings' }, ...children);
     }
@@ -1846,6 +2644,16 @@ function createDictationApi(host) {
           label: () => t('title'),
           locale: NS,
         }, (props) => h(VoiceSettingsPage, Object.assign({}, props, { t: t }))));
+
+        /* A question card replaces the composer (and its mic), so dock a second one above it. */
+        ctx.effect(() => {
+          try {
+            return installQuestionVoice(ctx, t);
+          } catch (error) {
+            console.warn('[voice-input] question answers are unavailable', error);
+            return () => {};
+          }
+        }, 'voice-input: question answers');
       },
     };
   },

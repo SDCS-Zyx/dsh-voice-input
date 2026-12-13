@@ -15,6 +15,7 @@ Not affiliated with DeepSeek.
 - End word stops the recording and submits; configurable, accepts extra spellings the recognizer tends to produce.
 - Optional proofreading before the send: the model DSH is running in that conversation, or a local OpenAI-compatible model.
 - Optional wake word with a spoken acknowledgement before recording.
+- Answer `ask_user_question` cards by voice too: a second mic docks above the question card — say an ordinal, an option label, a sentence, or "submit".
 - Local by default: recordings and transcripts stay on the machine unless you point the plugin at an HTTP ASR endpoint.
 
 ## How it works
@@ -211,6 +212,7 @@ microphone: numbers from different setups are not comparable. This is exactly ho
 | Wake word | empty (off) | Optional; see below |
 | Wake word spellings | empty | Extra spellings for the wake word |
 | Say this when woken | 嗯，我在听 | The acknowledgement spoken before recording |
+| Answer question cards by voice | on | Dock a mic above an open `ask_user_question` card; see below |
 
 ## Wake word
 
@@ -240,6 +242,27 @@ Both flavours pass one guard: if the rewrite drops or adds too much text, change
 a digit sequence or changes the number of negation words (不 / 没 / 别 / 勿 / 未),
 the original transcript is sent instead and nothing is reported.
 
+## Answering question cards by voice
+
+When DSH asks with `ask_user_question`, the question card takes over the composer and the
+composer mic unmounts with it. The plugin docks a second mic above the card, so the card can
+be answered by voice:
+
+- Say an ordinal or a number — "first", "the second one", "3" — to pick that option. With a
+  multi-select question say two of them ("the first and the third") to check both.
+- Say an option's own label to pick it; a sentence that contains exactly one label still picks it.
+- Say anything else and it becomes the custom answer, appended as you keep talking.
+- Say "submit", "ok" or "send" to press the card's primary button; "skip", "previous" and
+  "next" drive the rest of the footer.
+- A sentence that names two options never guesses: it becomes text instead.
+- The end word works here too: say "the second one, over" and the card is answered and submitted.
+
+The dock is driven by the card's own markup (`data-question-key`, the option buttons' roles and
+ARIA labels, the footer buttons), so an answer goes through the same draft and submit path a
+click would use. It also reports its own state: a hint pill when the card appears,
+`Listening…` while recording and `Transcribing…` while the slice is decoded. Turn it off with
+**Answer question cards by voice** in the settings.
+
 ## Privacy
 
 With defaults the plugin never leaves the machine: the browser sends audio to the
@@ -260,6 +283,8 @@ automatically, on load or on the next record.
   plugin itself is cross-platform, the launcher is not.
 - The wake word needs the window alive, and Bluetooth headsets may go silent
   while listening.
+- The question-card dock reads the card's DOM markup. If DSH changes it, the dock
+  reports that instead of clicking the wrong controls.
 
 ## Development
 

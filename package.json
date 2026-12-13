@@ -1,7 +1,7 @@
 {
   "name": "dsh-voice-input",
-  "version": "1.0.2",
-  "description": "Unofficial DeepSeek Harness (DSH) plugin: composer voice input with a local speech recognizer, end-word auto-send and optional proofreading",
+  "version": "1.1.0",
+  "description": "Unofficial DeepSeek Harness (DSH) plugin: composer voice input with a local speech recognizer, end-word auto-send, optional proofreading, and voice answers for ask_user_question cards",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -32,7 +32,8 @@
     "voice",
     "dictation",
     "speech-to-text",
-    "asr"
+    "asr",
+    "ask-user-question"
   ],
   "license": "MIT",
   "repository": {
