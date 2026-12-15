@@ -40,6 +40,7 @@ const STALE_FILE_MS = 6 * 60 * 60 * 1000
  * @param {string} [config.asrScript] - resident ASR server script (line-JSON protocol).
  * @param {string} [config.ttsScript] - resident TTS server script (line-JSON protocol).
  * @param {string} [config.ffmpegPath] - ffmpeg used only for non-WAV recordings.
+ * @param {string} [config.asrToken] - optional shared token sent to the resident server.
  * @param {string} [config.transcribeUrl] - HTTP ASR endpoint; bypasses the resident server.
  * @param {number} config.asrPort - loopback port of the resident ASR server.
  * @param {number} config.ttsPort - loopback port of the resident TTS server.
@@ -54,6 +55,7 @@ export function createBridge(config) {
   const asrScript = config.asrScript || ''
   const ttsScript = config.ttsScript || ''
   const ffmpegPath = config.ffmpegPath || ''
+  const asrToken = config.asrToken || ''
   const transcribeUrl = config.transcribeUrl || ''
   const asrPort = config.asrPort
   const ttsPort = config.ttsPort
@@ -128,10 +130,12 @@ export function createBridge(config) {
   }
 
   function ensureAsr() {
-    return ensureService(asrPort, asrScript, [
+    const extraArgs = [
       '--threads', String(config.threads),
       '--idle-timeout', String(config.idleTimeoutSeconds),
-    ], () => asrChild, (child) => { asrChild = child })
+    ]
+    if (asrToken !== '') extraArgs.push('--token', asrToken)
+    return ensureService(asrPort, asrScript, extraArgs, () => asrChild, (child) => { asrChild = child })
   }
 
   function ensureTts() {
@@ -260,7 +264,9 @@ export function createBridge(config) {
         return { ...http, totalMs: Date.now() - started }
       }
       await ensureAsr()
-      const reply = await request(asrPort, { path: wavPath })
+      const payload = { path: wavPath }
+      if (asrToken !== '') payload.token = asrToken
+      const reply = await request(asrPort, payload)
       if (reply === null || typeof reply !== 'object') return { ok: false, error: 'transcription returned nothing' }
       if (!reply.ok) return { ok: false, error: String(reply.error || 'transcription failed') }
       return {

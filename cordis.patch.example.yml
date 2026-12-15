@@ -14,6 +14,7 @@
     # transcribeUrl: ''
     # pythonPath: '/usr/bin/python3'
     # asrScript: '/opt/asr/asr_server.py'
+    # asrToken: 'change-me'  # optional shared token for the resident server
     # ffmpegPath: '/usr/bin/ffmpeg'
 
     # --- proofreading ------------------------------------------------------

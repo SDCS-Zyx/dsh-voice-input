@@ -124,7 +124,7 @@ faster-whisper 的接口、whisper.cpp `--server` 外面套一层、[SenseVoice]
 ### 方式 B：常驻 line-JSON 服务
 
 配 `pythonPath`、`asrScript`（需要的话再加 `ffmpegPath`）。插件第一次用到时拉起
-`pythonPath asrScript --port <asrPort> --threads <threads> --idle-timeout <秒>`，
+`pythonPath asrScript --port <asrPort> --threads <threads> --idle-timeout <秒>`（配了 `asrToken` 时再加 `--token <asrToken>`），
 然后走本机 TCP，一行一个 JSON 对象：
 
 ```json
@@ -299,6 +299,7 @@ DSH 用 `ask_user_question` 提问时，问题卡片会顶掉整个输入框，�
 - 唤醒需要窗口活着；蓝牙耳机监听时可能没声音。唤醒时把被挡住/最小化/托盘的窗口拉起来是 **仅 Windows 桌面版**功能；其它平台退回页面可见性判断，分不出被挡住和隐藏
 - 语音滚动开着时共享麦克风流会一直占着麦克风，而且只滚主对话区域（不滚内层菜单或代码块）
 - 问题卡片的语音回答靠卡片的 DOM 结构（`data-question-key`、选项按钮的 role/aria-label、footer 按钮）；DSH 改标记时要跟着更新，对不上时只提示、不乱点
+- 常驻服务用固定的 loopback 端口（`asrPort`、`ttsPort`、`llmPort`）；插件只探端口、不校验占用进程的身份，本机别的程序先占了端口就会收到请求。可以配 `asrToken`（参考服务同时加同名 `--token`）让 ASR 请求要求共享口令
 
 ## 开发与测试
 

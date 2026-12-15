@@ -129,8 +129,9 @@ sends the recording over the network in clear.
 ### Option B: resident line-JSON server
 
 Set `pythonPath`, `asrScript` and (optionally) `ffmpegPath`. The plugin starts
-`pythonPath asrScript --port <asrPort> --threads <threads> --idle-timeout <seconds>`
-on first use and speaks to it over loopback TCP, one JSON object per line:
+`pythonPath asrScript --port <asrPort> --threads <threads> --idle-timeout <seconds>` (plus
+`--token <asrToken>` when `asrToken` is configured) on first use and speaks to it over
+loopback TCP, one JSON object per line:
 
 ```json
 {"path": "/tmp/rec-abc123.wav"}
@@ -349,6 +350,10 @@ automatically, on load or on the next record.
   and only scrolls the main conversation area (not inner menus or code blocks).
 - The question-card dock reads the card's DOM markup. If DSH changes it, the dock
   reports that instead of clicking the wrong controls.
+- Resident services listen on fixed loopback ports (`asrPort`, `ttsPort`, `llmPort`). The
+  plugin probes the port and does not verify which process owns it: if another local
+  program already occupies that port, requests go to it. Set `asrToken` (and the matching
+  `--token` on the reference server) to require a shared token for ASR requests.
 
 ## Development
 

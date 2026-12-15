@@ -21,6 +21,11 @@ Requirements: pip install sherpa-onnx numpy
 
 Usage:
     python asr_server.py --model-dir /path/to/sense-voice --port 18743 --threads 4
+
+Security defaults: the listener binds to 127.0.0.1, accepts request lines up to
+64 KiB and audio up to `--max-bytes` (default 64 MiB), and only reads WAV files
+under the current working directory (or each `--allow-dir`). Set `--token` and
+pass the same token in every request to require authentication.
 """
 
 import argparse
@@ -35,9 +40,28 @@ import numpy as np
 
 
 TARGET_SR = 16000
+MAX_LINE_BYTES = 64 * 1024
+DEFAULT_MAX_AUDIO_BYTES = 64 * 1024 * 1024
 
 
-def read_wav(path):
+def is_within(path, base):
+    path = os.path.normcase(os.path.realpath(path))
+    base = os.path.normcase(os.path.realpath(base))
+    try:
+        return os.path.commonpath([path, base]) == base
+    except ValueError:
+        return False
+
+
+def resolve_allowed_path(raw_path, allowed_dirs):
+    if not raw_path or not os.path.isabs(raw_path):
+        raise ValueError("path must be an absolute file path")
+    if not any(is_within(raw_path, base) for base in allowed_dirs):
+        raise ValueError("path is outside the allowed directories")
+    return os.path.realpath(raw_path)
+
+
+def read_wav(path, max_bytes=DEFAULT_MAX_AUDIO_BYTES):
     """Read a PCM WAV of any rate / channel count as 16 kHz mono float32."""
     with wave.open(path, "rb") as handle:
         rate = handle.getframerate()
@@ -46,6 +70,10 @@ def read_wav(path):
         frames = handle.getnframes()
         if frames <= 0:
             raise ValueError("empty audio: %s" % path)
+        if rate <= 0 or channels <= 0:
+            raise ValueError("invalid audio header: %s" % path)
+        if frames * channels * width > max_bytes:
+            raise ValueError("audio too large: %s" % path)
         raw = handle.readframes(frames)
     if width == 2:
         samples = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
@@ -96,8 +124,8 @@ def build_recognizer(model_dir, threads, language):
     return sherpa_onnx.OfflineRecognizer.from_transducer(**kwargs)
 
 
-def transcribe(recognizer, path):
-    samples = read_wav(path)
+def transcribe(recognizer, path, max_bytes=DEFAULT_MAX_AUDIO_BYTES):
+    samples = read_wav(path, max_bytes)
     started = time.time()
     stream = recognizer.create_stream()
     stream.accept_waveform(TARGET_SR, samples)
@@ -112,7 +140,7 @@ def transcribe(recognizer, path):
     }
 
 
-def serve(recognizer, host, port, idle_timeout):
+def serve(recognizer, host, port, idle_timeout, allowed_dirs, token, max_bytes):
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind((host, port))
@@ -135,20 +163,30 @@ def serve(recognizer, host, port, idle_timeout):
         with connection:
             last_used = time.time()
             buffer = b""
+            too_long = False
             while b"\n" not in buffer:
                 chunk = connection.recv(65536)
                 if not chunk:
                     break
                 buffer += chunk
+                if len(buffer) > MAX_LINE_BYTES:
+                    too_long = True
+                    break
+            if too_long:
+                reply = {"ok": False, "error": "request line too long"}
+                connection.sendall((json.dumps(reply) + "\n").encode("utf-8"))
+                continue
             line = buffer.split(b"\n", 1)[0].decode("utf-8", "replace").strip()
             if not line:
                 continue
             try:
                 request = json.loads(line)
-                path = str(request.get("path") or "")
-                if not path or not os.path.isabs(path):
-                    raise ValueError("path must be an absolute file path")
-                reply = transcribe(recognizer, path)
+                if not isinstance(request, dict):
+                    raise ValueError("request must be a JSON object")
+                if token and request.get("token") != token:
+                    raise ValueError("unauthorized")
+                path = resolve_allowed_path(str(request.get("path") or ""), allowed_dirs)
+                reply = transcribe(recognizer, path, max_bytes)
             except Exception as error:  # noqa: BLE001 - one bad request must not kill the server
                 reply = {"ok": False, "error": "%s: %s" % (type(error).__name__, error)}
             connection.sendall((json.dumps(reply, ensure_ascii=False) + "\n").encode("utf-8"))
@@ -162,11 +200,17 @@ def main():
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--language", default="zh", help="zh, en, ja, ko, yue or auto")
     parser.add_argument("--idle-timeout", type=int, default=900, help="exit after this many idle seconds (0 = never)")
+    parser.add_argument("--allow-dir", action="append", default=None,
+                        help="directory whose WAV files may be transcribed (repeatable; default: current directory)")
+    parser.add_argument("--token", default="", help="optional shared token required in every request")
+    parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_AUDIO_BYTES,
+                        help="largest WAV payload accepted (bytes)")
     args = parser.parse_args()
 
+    allowed_dirs = [os.path.realpath(p) for p in (args.allow_dir or [os.getcwd()])]
     recognizer = build_recognizer(args.model_dir, args.threads, args.language)
     try:
-        serve(recognizer, args.host, args.port, args.idle_timeout)
+        serve(recognizer, args.host, args.port, args.idle_timeout, allowed_dirs, args.token, args.max_bytes)
     except KeyboardInterrupt:
         pass
     return 0

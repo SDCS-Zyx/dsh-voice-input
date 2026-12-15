@@ -31,7 +31,8 @@ accordingly (`zh`, `en`, `ja`, `ko`, `yue`, or `auto`).
 
 ```sh
 python asr_server.py --model-dir ./sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 \
-  --port 18743 --threads 4 --idle-timeout 900
+  --port 18743 --threads 4 --idle-timeout 900 \
+  --allow-dir /path/to/recordings --token change-me
 ```
 
 ## 4. Point the plugin at it
@@ -69,8 +70,14 @@ A good answer looks like:
 ## Notes
 
 - The server answers one request at a time, which is all the composer needs.
-- Requests must name an absolute path; the file is read, transcribed and left for the
-  plugin to delete.
+- Requests must name an absolute path inside the current working directory (or one of
+  the directories passed with repeatable `--allow-dir`); the file is read, transcribed
+  and left for the plugin to delete. The plugin starts the server with `workDir` as cwd,
+  so its recordings are allowed automatically.
+- Request lines are capped at 64 KiB and audio at `--max-bytes` (default 64 MiB).
+- Pass `--token <secret>` to require a shared token; set the same value as `asrToken` in
+  the plugin config (the plugin then sends it with each request and passes `--token`
+  when it starts the server itself).
 - `--idle-timeout 0` keeps it alive forever; the default 900 s matches the plugin's
   `idleTimeoutSeconds`.
 - This file is an example, not the only option: any service that answers the protocol
@@ -90,5 +97,7 @@ A good answer looks like:
 4. 在 profile 的 `cordis.patch.yml` 里把 `pythonPath`、`asrScript`、`asrPort` 指过去
    （`transcribeUrl` 留空，它优先级更高）；也可以自己常驻着跑，插件只探端口
 
-手动验一句：`printf '{"path": "<绝对路径>/16k.wav"}\n' | nc 127.0.0.1 18743`，
-正常会回 `{"ok": true, "text": "…", "seconds": 8.2, "decodeMs": 281}`。
+手动验一句：`printf '{"path": "<绝对路径>/16k.wav"}\n' | nc 127.0.0.1 18743`（文件要在服务当前工作目录下，
+或用 `--allow-dir <目录>` 放开；配了 `--token` 就在 JSON 里加 `"token": "..."`），
+正常会回 `{"ok": true, "text": "…", "seconds": 8.2, "decodeMs": 281}`。服务默认只读当前工作目录下的 WAV、
+单行请求上限 64 KiB、音频默认上限 64 MiB。

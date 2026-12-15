@@ -19,6 +19,7 @@
         # Option B: a resident Python server speaking line-JSON on asrPort.
         # pythonPath: '/usr/bin/python3'
         # asrScript: '/opt/asr/asr_server.py'
+        # asrToken: 'change-me'  # optional shared token for the resident server
         # ffmpegPath: '/usr/bin/ffmpeg'
         asrPort: 18743
         threads: 4

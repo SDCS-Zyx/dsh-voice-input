@@ -44,6 +44,8 @@ const DEFAULT_CONFIG = {
   transcribeUrl: '',
   pythonPath: '',
   asrScript: '',
+  /** Optional shared token for the resident ASR server (passed as --token). */
+  asrToken: '',
   ttsScript: '',
   ffmpegPath: '',
   /** Local polish model: OpenAI-compatible endpoint, optional launcher script. */
@@ -93,6 +95,9 @@ export function apply(ctx, config = {}) {
   const merged = { ...DEFAULT_CONFIG, ...config }
   const dataDir = merged.dataDir || process.cwd()
   const workDir = merged.workDir || join(dataDir, 'voice-input')
+  const maxRecordingBytes = typeof merged.maxBytes === 'number' && merged.maxBytes > 0
+    ? merged.maxBytes
+    : DEFAULT_CONFIG.maxBytes
   const bridge = createBridge({ ...merged, workDir })
   /* The polish api mode reuses the model the current conversation is running on
    * (`ctx.llm.stream`). The composer sends its session id, so the selection is the
@@ -146,12 +151,13 @@ export function apply(ctx, config = {}) {
   ctx.effect(() => ctx.connection.fetch.register({
     path: TRANSCRIBE_ROUTE,
     methods: ['POST'],
-    requestBody: 'buffered',
+    requestBody: 'streaming',
     fetch: async (request) => {
       try {
         const contentType = request.headers.get('content-type') || ''
-        const bytes = Buffer.from(await request.arrayBuffer())
-        const result = await bridge.transcribe(bytes, contentType)
+        const body = await readBoundedBody(request, maxRecordingBytes)
+        if (!body.ok) return json({ ok: false, error: body.error }, 413)
+        const result = await bridge.transcribe(body.bytes, contentType)
         return json(result)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
@@ -320,8 +326,33 @@ export function apply(ctx, config = {}) {
   }), 'voice-input: ' + WARM_ROUTE)
 }
 
-function json(value) {
+function json(value, status = 200) {
   return new Response(JSON.stringify(value), {
+    status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   })
+}
+
+/** Read a streaming request body up to `limit` bytes, never buffering past it. */
+async function readBoundedBody(request, limit) {
+  if (request.body === null) return { ok: true, bytes: Buffer.alloc(0) }
+  const reader = request.body.getReader()
+  const chunks = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const chunk = Buffer.from(value)
+      total += chunk.length
+      if (total > limit) {
+        try { await reader.cancel() } catch { /* the stream may already be closed */ }
+        return { ok: false, error: 'recording too large (' + Math.round(total / 1024) + ' KB)' }
+      }
+      chunks.push(chunk)
+    }
+  } finally {
+    try { reader.releaseLock() } catch { /* already released */ }
+  }
+  return { ok: true, bytes: Buffer.concat(chunks) }
 }
