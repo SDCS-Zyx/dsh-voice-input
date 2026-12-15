@@ -44,5 +44,15 @@
         # llmModel: deepseek-chat
 
         # Optional desktop hook: write this file when the wake word hits, so a
-        # host-side watcher can bring the window forward.
+        # host-side watcher can bring the window forward (also used when a hidden
+        # or tray window is raised by the Windows-only helper below).
         # summonFile: '/tmp/dsh-show.request'
+
+        # --- Windows-only wake-window helper ---------------------------------
+        # `window-control.py` uses Win32 APIs to tell "covered by another app"
+        # from "minimized / hidden in the tray" and to raise the desktop window.
+        # Non-Windows hosts return ok:false and the client falls back to page
+        # visibility. The helper defaults to the copy next to index.js.
+        # windowScript: ''
+        # windowPythonPath: '/path/to/python.exe'  # defaults to pythonPath, then "python"
+        # windowExeName: 'DeepSeek Harness.exe'

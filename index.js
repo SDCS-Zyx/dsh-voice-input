@@ -7,6 +7,7 @@
  *   POST /api/voice-input/transcribe  recording body (WAV or webm) -> { ok, text, ... }
  *   POST /api/voice-input/ack         { text } -> cached TTS wav (spoken wake ack)
  *   POST /api/voice-input/summon      optional: write a "show yourself" request file
+ *   POST /api/voice-input/window      Windows desktop only: { action: 'state' | 'raise' } -> window state / bring forward
  *   POST /api/voice-input/polish      { text, mode, log, accel, session } -> { ok, text }
  *   POST /api/voice-input/warm        { accel } -> start the local model while the user speaks
  *
@@ -14,8 +15,10 @@
  * bridge), so only the owner's own Harness window can drive them.
  */
 
+import { execFile } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createBridge, prepareTmpDir } from './asr-bridge.js'
 import { createPolisher } from './polish-bridge.js'
 
@@ -57,6 +60,15 @@ const DEFAULT_CONFIG = {
   llmModel: '',
   /** Optional desktop hook: write this file when a wake word should show the window. */
   summonFile: '',
+  /**
+   * Windows-only window state / raise helper (window-control.py uses Win32
+   * APIs). `windowScript` defaults to the copy next to this file; the Python
+   * interpreter defaults to `windowPythonPath`, then `pythonPath`, then `python`.
+   */
+  windowScript: '',
+  windowPythonPath: '',
+  /** Executable name of the DSH desktop window process (Windows). */
+  windowExeName: 'DeepSeek Harness.exe',
 }
 
 /** Route path of the transcription endpoint. */
@@ -65,6 +77,8 @@ export const TRANSCRIBE_ROUTE = '/api/voice-input/transcribe'
 export const ACK_ROUTE = '/api/voice-input/ack'
 /** Route path of the window-summon endpoint. */
 export const SUMMON_ROUTE = '/api/voice-input/summon'
+/** Route path of the Windows window state / raise endpoint. */
+export const WINDOW_ROUTE = '/api/voice-input/window'
 /** Route path of the send-time polish endpoint. */
 export const POLISH_ROUTE = '/api/voice-input/polish'
 /** Route path of the pre-warm endpoint (starts the local model while the user is still talking). */
@@ -187,6 +201,71 @@ export function apply(ctx, config = {}) {
       },
     }), 'voice-input: ' + SUMMON_ROUTE)
   }
+
+  /* Windows desktop only: report whether the DSH window is in front, covered by
+   * another app, or hidden/minimized, and optionally raise it. Chromium reports
+   * both "covered" and "minimized" as visibilityState hidden, so Win32 is the
+   * only reliable source. Non-Windows hosts answer ok:false and the client keeps
+   * using the page-level visibility check. */
+  const windowScript = merged.windowScript || fileURLToPath(new URL('./window-control.py', import.meta.url))
+  const windowPython = merged.windowPythonPath || merged.pythonPath || 'python'
+  const runWindowControl = (action) => new Promise((resolve) => {
+    if (process.platform !== 'win32') {
+      resolve({ ok: false, error: 'window control is only supported on Windows' })
+      return
+    }
+    const args = [windowScript, action]
+    if (typeof merged.windowExeName === 'string' && merged.windowExeName !== '') {
+      args.push('--exe', merged.windowExeName)
+    }
+    if (typeof merged.summonFile === 'string' && merged.summonFile !== '') {
+      args.push('--show-request', merged.summonFile)
+    }
+    execFile(windowPython, args, {
+      timeout: 12000,
+      windowsHide: true,
+      maxBuffer: 64 * 1024,
+    }, (error, stdout, stderr) => {
+      if (error) {
+        resolve({ ok: false, error: error instanceof Error ? error.message : String(error) })
+        return
+      }
+      try {
+        const lines = String(stdout).trim().split(/\r?\n/).filter((line) => line !== '')
+        const parsed = JSON.parse(lines.length > 0 ? lines[lines.length - 1] : '{}')
+        if (parsed !== null && typeof parsed === 'object') {
+          resolve({
+            ok: parsed.ok === true,
+            state: typeof parsed.state === 'string' ? parsed.state : 'hidden',
+            handle: typeof parsed.handle === 'number' ? parsed.handle : 0,
+          })
+          return
+        }
+        resolve({ ok: false, error: 'window-control output: ' + String(stderr || stdout || 'empty') })
+      } catch (parseError) {
+        resolve({ ok: false, error: 'window-control output: ' + String(stderr || stdout || parseError) })
+      }
+    })
+  })
+
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: WINDOW_ROUTE,
+    methods: ['POST'],
+    requestBody: 'buffered',
+    fetch: async (request) => {
+      let action = 'state'
+      try {
+        const body = await request.json()
+        if (body !== null && typeof body === 'object' && (body.action === 'state' || body.action === 'raise')) {
+          action = body.action
+        }
+      } catch {
+        /* an empty or non-JSON body asks for the current state */
+      }
+      const result = await runWindowControl(action)
+      return json(result)
+    },
+  }), 'voice-input: ' + WINDOW_ROUTE)
 
   /* Sending-time polish: { text, mode: 'off' | 'local' | 'api', accel?, session? } -> { ok, text } */
   ctx.effect(() => ctx.connection.fetch.register({

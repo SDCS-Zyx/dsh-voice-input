@@ -1,7 +1,7 @@
 {
   "name": "dsh-voice-input",
-  "version": "1.1.0",
-  "description": "Unofficial DeepSeek Harness (DSH) plugin: composer voice input with a local speech recognizer, end-word auto-send, optional proofreading, and voice answers for ask_user_question cards",
+  "version": "1.2.0",
+  "description": "Unofficial DeepSeek Harness (DSH) plugin: composer voice input with a local speech recognizer, end-word auto-send, optional proofreading, voice answers for ask_user_question cards, viewport-ratio voice scrolling, and a Windows-only wake-window helper",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -14,6 +14,7 @@
     "client.js",
     "asr-bridge.js",
     "polish-bridge.js",
+    "window-control.py",
     "icon.svg",
     "cordis.patch.yml",
     "cordis.patch.example.yml",
@@ -22,7 +23,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node test-endword.mjs && node test-polish.mjs"
+    "test": "node test-endword.mjs && node test-polish.mjs && node test-wake-away.mjs && node test-voice-scroll.mjs",
+    "test:wake": "node test-wake-away.mjs",
+    "test:scroll": "node test-voice-scroll.mjs"
   },
   "keywords": [
     "dsh",
@@ -33,7 +36,9 @@
     "dictation",
     "speech-to-text",
     "asr",
-    "ask-user-question"
+    "ask-user-question",
+    "wake-word",
+    "voice-scroll"
   ],
   "license": "MIT",
   "repository": {

@@ -2,4 +2,5 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
-voice-input/
+voice-input/__pycache__/
+*.pyc

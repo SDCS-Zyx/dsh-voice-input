@@ -16,6 +16,8 @@ Not affiliated with DeepSeek.
 - Optional proofreading before the send: the model DSH is running in that conversation, or a local OpenAI-compatible model.
 - Optional wake word with a spoken acknowledgement before recording.
 - Answer `ask_user_question` cards by voice too: a second mic docks above the question card — say an ordinal, an option label, a sentence, or "submit".
+- Optional voice scrolling: while DSH is in front and focused, say "上" / "下" (or "up" / "down") once to scroll a share of the visible conversation height (50% by default, adjustable 10%–100%).
+- Optional wake-window helper (**Windows desktop only**): with the opt-in enabled, a wake from another app can raise DSH and start recording — covered windows record in the current conversation, tray/hidden/minimized windows open a new conversation first.
 - Local by default: recordings and transcripts stay on the machine unless you point the plugin at an HTTP ASR endpoint.
 
 ## How it works
@@ -43,6 +45,16 @@ The plugin is two halves: `client.js` (browser side, bundled as the `client` exp
 | ffmpeg | optional | Only needed when the page sends compressed audio; PCM WAV needs no ffmpeg |
 | TTS server | optional | Only for the spoken wake acknowledgement |
 | Local chat model | optional | Only for local proofreading; any OpenAI-compatible endpoint, e.g. [llama.cpp](https://github.com/ggml-org/llama.cpp) or [Ollama](https://ollama.com/) |
+
+### Platform support and Windows-only features
+
+Voice input, the ASR/TTS bridges, proofreading, question-card answers and voice scrolling are browser/Node features and run on any platform DSH supports. These parts are **Windows-only**:
+
+| Feature | Why it is Windows-only | What happens elsewhere |
+| --- | --- | --- |
+| Wake-window helper (`POST /api/voice-input/window`, `window-control.py`) — used by **Raise DSH and start listening when it is not in front** | Uses Win32 ctypes (`EnumWindows`, `IsWindowVisible`, `SetForegroundWindow`, …) to tell a window covered by another app from one minimized/hidden in the tray, and to raise the DSH desktop window. Needs a Python interpreter (`windowPythonPath` or `pythonPath`) and the Windows DSH desktop window (`windowExeName`, default `DeepSeek Harness.exe`). | The endpoint answers `{ ok: false, error: "window control is only supported on Windows" }`. The client falls back to page visibility, which cannot distinguish covered from hidden — keep the toggle off. |
+| Local proofreading launcher (`llmScript` run through `pwshPath` with `-NoProfile -File … -Serve/-Stop`) | Spawns a PowerShell launcher with Windows-style flags. | Leave `llmScript`/`pwshPath` empty and run your own OpenAI-compatible server. |
+| Restoring a hidden/tray window on a wake | The plugin only writes an optional request file (`summonFile`); a desktop-shell hook has to watch it and show the window. | Without such a hook, minimized/tray wake hits still start a new conversation but cannot unhide the window by themselves. |
 
 ## Install
 
@@ -212,7 +224,10 @@ microphone: numbers from different setups are not comparable. This is exactly ho
 | Wake word | empty (off) | Optional; see below |
 | Wake word spellings | empty | Extra spellings for the wake word |
 | Say this when woken | 嗯，我在听 | The acknowledgement spoken before recording |
+| Raise DSH and start listening when it is not in front | off | **Windows desktop only.** Covered window → raise and record in the current conversation; tray/hidden/minimized → raise, open a new conversation, then record. Off → wake only works while DSH is already in front |
 | Answer question cards by voice | on | Dock a mic above an open `ask_user_question` card; see below |
+| Voice scrolling | off | Say "上" / "下" (or "up" / "down") once to scroll while DSH is in front, focused and not recording; shares the wake microphone stream |
+| Scroll distance per command | 50% | Share of the visible conversation height (10%–100%, 5% steps) |
 
 ## Wake word
 
@@ -225,6 +240,51 @@ the window has to be alive (a quit DSH cannot hear anything), and Bluetooth
 headsets switch to hands-free mode while listening, which can silence playback.
 With `summonFile` configured the plugin also writes that file on a hit, so a
 desktop watcher can bring the window forward.
+
+### When DSH is not in front (Windows desktop only)
+
+With **Raise DSH and start listening when it is not in front** enabled, a wake
+hit checks the window state before speaking the acknowledgement:
+
+| Window state | What happens |
+| --- | --- |
+| Visible and active (focused) | Record in the current conversation, as usual |
+| Visible but covered by another app | Raise the window and record in the current conversation; no new conversation |
+| Minimized, hidden, or in the tray | Raise the window, open a new conversation, then start recording once the new composer mounts |
+| Opt-in off (default) | None of the away cases do anything; wake listening continues |
+
+On Windows the host asks `window-control.py` (via `/api/voice-input/window`)
+because Chromium reports a fully covered window as `visibilityState === 'hidden'`
+too. The helper finds the DSH window by process executable name (`windowExeName`)
+and window class; if it is hidden, it first writes `summonFile` (when configured)
+so the desktop shell can show itself, then falls back to Win32 `ShowWindow` /
+`SetForegroundWindow`. On macOS/Linux the helper is unavailable, the client falls
+back to page visibility, and this toggle should stay off.
+
+The listening stream is kept alive for 2 seconds across the session switch so the
+newly mounted composer mic can take over recording; if no new composer mounts
+within 8 seconds the recording is abandoned with a notice.
+
+## Voice scrolling
+
+Turn on **Voice scrolling** in the settings (off by default). While it is on, the
+plugin shares the wake-listening microphone stream (so the mic stays open even
+when wake listening is off; a Bluetooth headset switches to hands-free mode).
+Voice scrolling only acts while DSH is visible, focused and not recording; losing
+focus or starting a dictation cancels any in-flight command.
+
+- Say "上" / "下" / "up" / "down" — the accepted forms are the Chinese 上/下 commands
+  (optional leading 嗯/呃/啊, optional trailing particles, repeated characters like
+  "上上") and the English words `up` / `down`. Anything else is ignored.
+- One utterance = one step. The detector waits for 200 ms of silence after speech,
+  trims leading silence, pads the tail, normalizes the level, and sends one probe
+  to the configured ASR service. Overlapping speech while a probe is in flight is
+  ignored.
+- Each step scrolls the conversation scrollport (`[data-conversation-scroll]`, or
+  the largest scrollable area if that element is absent) by the configured share
+  of its visible height, animated over 220 ms and clamped to the scroll bounds.
+- Default step is **50%** of the visible height; the settings slider adjusts it
+  from **10% to 100%** in 5% steps.
 
 ## Proofreading
 
@@ -282,18 +342,26 @@ automatically, on load or on the next record.
 - The reference services are Windows-friendly PowerShell/Python scripts; the
   plugin itself is cross-platform, the launcher is not.
 - The wake word needs the window alive, and Bluetooth headsets may go silent
-  while listening.
+  while listening. Raising a covered/minimized/tray window on a wake is
+  **Windows desktop only**; other platforms fall back to page visibility and
+  cannot tell covered from hidden.
+- Voice scrolling keeps the shared microphone stream open whenever it is enabled,
+  and only scrolls the main conversation area (not inner menus or code blocks).
 - The question-card dock reads the card's DOM markup. If DSH changes it, the dock
   reports that instead of clicking the wrong controls.
 
 ## Development
 
 ```sh
-node test-endword.mjs   # end-word matcher cases
-node test-polish.mjs    # proofreading guard and reply cleanup
+npm test                      # everything below
+node test-endword.mjs         # end-word matcher cases
+node test-polish.mjs          # proofreading guard and reply cleanup
+node test-wake-away.mjs       # wake-window decision matrix
+node test-voice-scroll.mjs    # scroll command parsing and detector
 ```
 
-Both run on plain Node with no dependencies, and CI runs them on Node 22 and 24.
+They run on plain Node with no dependencies, and CI runs them on Node 22 and 24
+(plus `py_compile` for the Python examples and the Windows-only helper).
 
 ## Links
 

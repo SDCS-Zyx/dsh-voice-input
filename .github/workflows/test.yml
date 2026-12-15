@@ -17,4 +17,6 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node test-endword.mjs
       - run: node test-polish.mjs
-      - run: python3 -m py_compile examples/asr_server.py
+      - run: node test-wake-away.mjs
+      - run: node test-voice-scroll.mjs
+      - run: python3 -m py_compile examples/asr_server.py window-control.py

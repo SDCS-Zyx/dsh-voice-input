@@ -26,6 +26,7 @@ window.__ModuleLoader__.load({
     const TRANSCRIBE_ENDPOINT = '/api/voice-input/transcribe';
     const ACK_ENDPOINT = '/api/voice-input/ack';
     const SUMMON_ENDPOINT = '/api/voice-input/summon';
+    const WINDOW_ENDPOINT = '/api/voice-input/window';
     const POLISH_ENDPOINT = '/api/voice-input/polish';
     const WARM_ENDPOINT = '/api/voice-input/warm';
     /** A polish that takes longer than this gives up and the original text goes out. */
@@ -48,6 +49,17 @@ window.__ModuleLoader__.load({
     const ACK_GAIN = 2.2;
     /** Default end word: say it alone (or at the end of a sentence) to stop and send. */
     const DEFAULT_END_WORD = 'over';
+    /** Voice scrolling: say "上"/"下" once while DSH is focused to scroll one step (default off). */
+    const SCROLL_END_SILENCE_MS = 200;
+    const SCROLL_MIN_SPEECH_MS = 150;
+    const SCROLL_MAX_SPEECH_MS = 4000;
+    const SCROLL_PROBE_PAD_MS = 250;
+    const SCROLL_STEP_PERCENT_DEFAULT = 50;
+    const SCROLL_STEP_PERCENT_MIN = 10;
+    const SCROLL_STEP_PERCENT_MAX = 100;
+    const SCROLL_STEP_ANIMATION_MS = 220;
+    const SCROLL_THRESHOLD_MIN = 0.008;
+    const SCROLL_THRESHOLD_MAX = 0.06;
 
     /** Split a comma/space separated alias list into words ("a, b c" -> ['a','b','c']). */
     function splitAliases(text) {
@@ -94,12 +106,21 @@ window.__ModuleLoader__.load({
       wakeConfirmOn: '仍然开启',
       wakeConfirmCancel: '先不开',
       wakeBtOnNote: '唤醒用的是蓝牙耳机麦克风时，耳机一直处于通话模式，音质会降。插一只电脑麦克风并在上面「录音设备」里选它，或把唤醒关掉，就能恢复。',
+      wakeAwayToggle: 'DSH 不在前台时自动拉起并录音（仅 Windows 桌面版）',
+      wakeAwayNote: '默认关闭。开着时：窗口被别的程序挡住，会拉到最前并直接在当前对话开始录音（不开新对话）；DSH 收到托盘、隐藏或最小化，会拉到最前、开一个新对话并开始录音。关着时这两种情况都不做，只在 DSH 本来就在前台时照旧唤醒录音。区分「被挡住」和「最小化/托盘」靠 Win32 窗口接口，只有 Windows 桌面版支持；其它系统上会退回页面可见性判断，建议保持关闭。托盘/隐藏窗口要靠桌面壳的 summonFile 钩子叫出来。',
       deviceNonePlugged: '没有检测到可用的电脑麦克风（录出来是静音），只能用耳机麦克风。插一只 3.5mm 小咪到主板粉色孔或 USB 麦，这里就会多出它。',
       shortcutLabel: '语音输入：开始 / 结束听写',
       shortcutNoSession: '先在会话里打开输入框',
       wakeStatusOn: '正在听唤醒词',
       wakeStatusOff: '唤醒没开',
       wakeStatusNoSession: '在会话里才会开始听',
+      scrollToggle: '语音滚动（说「上 / 下」滚动）',
+      scrollNote: '默认关闭。开启后麦克风会一直开着（和唤醒监听一样，蓝牙耳机会进通话模式）；只有 DSH 在前台并且有焦点、而且没有在录音时才生效。每次说「上」向上、说「下」向下滚动一段，距离按对话可见高度的比例算（默认 50%，可在下面调），说完就停，不用拖长音。用的是唤醒监听选的那个麦克风。',
+      scrollHint: '语音滚动在听：说「上 / 下」滚动',
+      scrollStepLabel: '每次滚动距离',
+      scrollStepNote: '按对话可见高度的百分比算：50% 就是滚半屏，默认 50%；可调 10%~100%。',
+      scrollStatusOn: '语音滚动在听（DSH 在前台且有焦点时生效）',
+      scrollStatusOff: '语音滚动没开',
       bluetoothNote: '选的是蓝牙免提设备：录音那几秒耳机音质会降，这是 Windows 的蓝牙通话模式，正常。',
       none: '无',
       endWordLabel: '收尾词',
@@ -187,12 +208,21 @@ window.__ModuleLoader__.load({
       wakeConfirmOn: 'Turn on anyway',
       wakeConfirmCancel: 'Not now',
       wakeBtOnNote: 'While wake listening uses the Bluetooth headset microphone, the headset stays in hands-free mode and audio quality drops. Plug in a computer microphone and pick it under "Recording microphone", or turn wake off.',
+      wakeAwayToggle: 'Raise DSH and start listening when it is not in front (Windows desktop only)',
+      wakeAwayNote: 'Off by default. On: when another app covers DSH, DSH comes to the front and starts recording in the current conversation without a new conversation; when DSH is in the tray, hidden or minimized, it comes to the front, opens a new conversation and starts recording. Off: neither happens; wake listening only works as before when DSH is already in front. Telling "covered" apart from "minimized/tray" uses a Win32 window helper, so it is only supported on the Windows desktop; other systems fall back to page visibility, so keep it off there. Restoring a tray/hidden window also needs the desktop shell summonFile hook.',
       deviceNonePlugged: 'No computer microphone was detected (recordings are silent), so the headset microphone is the only usable one. A 3.5 mm mic in the pink jack or a USB mic will show up here.',
       shortcutLabel: 'Voice input: start / stop dictation',
       shortcutNoSession: 'Open a session and its composer first',
       wakeStatusOn: 'Listening for the wake word',
       wakeStatusOff: 'Wake listening is off',
       wakeStatusNoSession: 'Starts once a session is open',
+      scrollToggle: 'Voice scrolling (say "上" / "下")',
+      scrollNote: 'Off by default. While on, the microphone stays open (like wake listening; a Bluetooth headset switches to hands-free mode). It only works while DSH is in front with keyboard focus and not recording. Each "上" scrolls up and each "下" scrolls down by a share of the visible conversation height (50% by default, adjustable below); no need to hold the sound. Uses the microphone selected for wake listening.',
+      scrollHint: 'Voice scrolling is listening: say "上" / "下"',
+      scrollStepLabel: 'Scroll distance per command',
+      scrollStepNote: 'Percent of the visible conversation height: 50% scrolls half a screen (default 50%, adjustable 10%–100%).',
+      scrollStatusOn: 'Voice scrolling is listening (works while DSH is in front and focused)',
+      scrollStatusOff: 'Voice scrolling is off',
       bluetoothNote: 'This is a Bluetooth hands-free device: audio quality drops while recording. That is Windows hands-free mode, not a bug.',
       none: 'None',
       endWordLabel: 'End word',
@@ -298,6 +328,8 @@ window.__ModuleLoader__.load({
 
     /** Bridge between the shortcut registry and the mounted composer. */
     const voiceToggle = { current: null };
+    /** Dictation instances that are currently recording; voice scrolling stays quiet meanwhile. */
+    const activeDictations = new Set();
 
     /** Settings revision: lets a shipped default change follow saved settings. */
     const SETTINGS_REV = 1;
@@ -311,6 +343,11 @@ window.__ModuleLoader__.load({
       wakeDeviceId: '',
       wakeAckEnabled: true,
       wakeAckText: DEFAULT_ACK_TEXT,
+      /* Opt-in (Windows desktop only): wake from another app raises DSH and records. */
+      wakeNewSessionWhenAway: false,
+      /* Opt-in: say "上"/"下" to scroll while DSH is focused and not recording. */
+      voiceScrollEnabled: false,
+      scrollStepPercent: SCROLL_STEP_PERCENT_DEFAULT,
       endWord: DEFAULT_END_WORD,
       endWordAliases: '',
       settingsRev: SETTINGS_REV,
@@ -480,6 +517,171 @@ window.__ModuleLoader__.load({
       return false;
     }
 
+    /**
+     * Read one scroll transcript: only "上" / "下" (with optional repetition,
+     * leading filler or trailing particles) is a scroll command. Anything else
+     * is ignored so ordinary speech never moves the conversation.
+     * @param {string} text - one transcript segment.
+     * @returns {'up'|'down'|null} scroll direction.
+     */
+    function parseScrollCommand(text) {
+      const spoken = normalizeSpeech(text);
+      if (spoken === '') return null;
+      if (/^(?:嗯|呃|啊)?(?:向上|往上|上)[上啊呀吧哦嘛呢]*$/.test(spoken)) return 'up';
+      if (/^(?:嗯|呃|啊)?(?:向下|往下|下)[下啊呀吧哦嘛呢]*$/.test(spoken)) return 'down';
+      if (/^up$/.test(spoken)) return 'up';
+      if (/^down$/.test(spoken)) return 'down';
+      return null;
+    }
+
+    /** Clamp the settings value to the supported percent range. */
+    function normalizeScrollPercent(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return SCROLL_STEP_PERCENT_DEFAULT;
+      return Math.max(SCROLL_STEP_PERCENT_MIN, Math.min(SCROLL_STEP_PERCENT_MAX, Math.round(n)));
+    }
+
+    /** Pixels to scroll for one command: a share of the visible viewport height. */
+    function scrollStepPxFor(viewportHeight, percent) {
+      const height = Number(viewportHeight);
+      const safeHeight = Number.isFinite(height) && height > 0 ? height : 0;
+      return Math.max(1, Math.round(safeHeight * normalizeScrollPercent(percent) / 100));
+    }
+
+    /**
+     * Energy-gated command detector for voice scrolling: each spoken 上/下
+     * scrolls one viewport-ratio step. It records one utterance (loud block then
+     * ~0.2 s of silence), sends the trimmed slice to the recognizer once, and
+     * emits one command when the transcript is 上/下. Losing focus / starting a
+     * recording or turning the setting off resets it. Pure apart from the
+     * injected dependencies, so tests drive it.
+     * @param {object} deps - now, transcribe, onCommand, isAllowed.
+     * @returns {{block: Function, abort: Function, reset: Function, snapshot: Function}}
+     */
+    function createVoiceScrollDetector(deps) {
+      const now = typeof deps.now === 'function' ? deps.now : () => Date.now();
+      const transcribe = deps.transcribe;
+      const onCommand = deps.onCommand;
+      const isAllowed = deps.isAllowed;
+      const state = {
+        phase: 'idle',
+        noiseFloor: 0.006,
+        sampleRate: 16000,
+        voicedMs: 0,
+        lastLoudAt: 0,
+        preroll: [],
+        parts: [],
+        partsMs: 0,
+        segmentId: 0,
+      };
+
+      function clearSegment() {
+        state.phase = 'idle';
+        state.voicedMs = 0;
+        state.lastLoudAt = 0;
+        state.preroll = [];
+        state.parts = [];
+        state.partsMs = 0;
+        state.segmentId += 1;
+      }
+
+      function finishSegment(sr) {
+        const parts = state.parts;
+        const voicedMs = state.voicedMs;
+        const id = state.segmentId;
+        state.parts = [];
+        state.partsMs = 0;
+        state.voicedMs = 0;
+        state.lastLoudAt = 0;
+        state.preroll = [];
+        if (voicedMs < SCROLL_MIN_SPEECH_MS || parts.length === 0) {
+          state.phase = 'idle';
+          return;
+        }
+        const samples = concatFloat32(parts);
+        state.phase = 'probing';
+        Promise.resolve()
+          .then(() => transcribe(samples, sr))
+          .then((text) => {
+            if (state.segmentId !== id || state.phase !== 'probing') return;
+            if (typeof isAllowed === 'function' && !isAllowed()) {
+              clearSegment();
+              return;
+            }
+            const direction = parseScrollCommand(text);
+            state.phase = 'idle';
+            if (direction !== null && typeof onCommand === 'function') onCommand(direction);
+          })
+          .catch(() => {
+            if (state.segmentId === id && state.phase === 'probing') state.phase = 'idle';
+          });
+      }
+
+      function block(mono, sampleRate) {
+        if (mono === null || mono === undefined || mono.length === 0) return;
+        if (typeof isAllowed === 'function' && !isAllowed()) {
+          if (state.phase !== 'idle') clearSegment();
+          return;
+        }
+        if (state.phase === 'probing') return;
+        const sr = sampleRate > 0 ? sampleRate : 16000;
+        const blockMs = (mono.length / sr) * 1000;
+        let sum = 0;
+        for (let i = 0; i < mono.length; i += 1) sum += mono[i] * mono[i];
+        const rms = Math.sqrt(sum / mono.length);
+        const threshold = Math.max(SCROLL_THRESHOLD_MIN, Math.min(SCROLL_THRESHOLD_MAX, state.noiseFloor * 3));
+        const t = now();
+        const loud = rms > threshold;
+
+        if (state.phase === 'idle') {
+          if (!loud) {
+            if (rms < threshold * 1.5) state.noiseFloor = state.noiseFloor * 0.98 + Math.min(rms, threshold) * 0.02;
+            /* Keep a short pre-roll so a quiet consonant before the word is not cut off. */
+            state.preroll.push(mono);
+            while (state.preroll.length > 2) state.preroll.shift();
+            return;
+          }
+          state.sampleRate = sr;
+          state.segmentId += 1;
+          state.phase = 'recording';
+          state.voicedMs = blockMs;
+          state.lastLoudAt = t;
+          state.parts = state.preroll.concat([mono]);
+          state.partsMs = blockMs;
+          state.preroll = [];
+          return;
+        }
+
+        if (loud) {
+          state.lastLoudAt = t;
+          state.voicedMs += blockMs;
+          if (state.partsMs < SCROLL_MAX_SPEECH_MS) {
+            state.parts.push(mono);
+            state.partsMs += blockMs;
+          }
+          return;
+        }
+        if (rms < threshold * 1.5) state.noiseFloor = state.noiseFloor * 0.98 + rms * 0.02;
+        if (t - state.lastLoudAt > SCROLL_END_SILENCE_MS) finishSegment(sr);
+      }
+
+      return {
+        block,
+        abort() { clearSegment(); },
+        reset() {
+          clearSegment();
+          state.noiseFloor = 0.006;
+        },
+        snapshot() {
+          return {
+            phase: state.phase,
+            voicedMs: state.voicedMs,
+            segmentId: state.segmentId,
+          };
+        },
+      };
+    }
+
     /* ── wake listening engine (one module-level instance) ──────────────── */
 
     const wake = {
@@ -522,8 +724,190 @@ window.__ModuleLoader__.load({
      */
     const wakeHandlers = [];
 
+    /** Client application context, kept for the opt-in wake flow that opens a new conversation. */
+    let clientContext = null;
+    /** Conversation currently shown by the composer mic. */
+    let currentSessionId = '';
+    /** Do not tear down the wake stream during a session switch (the mic remounts). */
+    const WAKE_REMOUNT_GRACE_MS = 2000;
+    /** Give the new conversation's composer time to mount before giving up on recording. */
+    const PENDING_NEW_SESSION_MS = 8000;
+    let wakeStopTimer = 0;
+    let pendingWakeRecord = null;
+    let pendingWakeRecordTimer = 0;
+
     function publishWakeHandler() {
       wake.onWake = wakeHandlers.length === 0 ? null : wakeHandlers[wakeHandlers.length - 1];
+    }
+
+    /** The wake hit's window/focus decision (kept pure so tests can drive it). */
+    function wakeActionFor(view, wakeFromAway) {
+      if (view === null || view === undefined || view.visibility !== 'visible') {
+        /* In the tray, hidden or minimized: the opt-in opens a new conversation, off does nothing. */
+        return wakeFromAway === true
+          ? { action: 'new-session', raise: true }
+          : { action: 'ignore', raise: false };
+      }
+      if (view.focused === true) {
+        /* Already the active visible window: the regular wake flow. */
+        return { action: 'record', raise: false };
+      }
+      /* Visible but covered by another app: the opt-in raises and records, never a new conversation. */
+      return wakeFromAway === true
+        ? { action: 'record', raise: true }
+        : { action: 'ignore', raise: false };
+    }
+
+    /** Map the host's window state to the same view shape; unknown values keep the fallback. */
+    function viewFromHostState(state, fallback) {
+      if (state === 'foreground') return { visibility: 'visible', focused: true };
+      if (state === 'visible') return { visibility: 'visible', focused: false };
+      if (state === 'hidden') return { visibility: 'hidden', focused: false };
+      return fallback;
+    }
+
+    /** Ask the host for the real window state (Windows desktop only): covered != hidden/minimized/tray. */
+    async function hostWindowView(fallback) {
+      try {
+        const response = await fetch(WINDOW_ENDPOINT, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'state' }),
+          signal: AbortSignal.timeout(3000),
+        });
+        const data = await response.json().catch(() => null);
+        if (response.ok && data !== null && data.ok === true && typeof data.state === 'string') {
+          return viewFromHostState(data.state, fallback);
+        }
+      } catch (error) {
+        /* older host without this route, non-Windows host, or the query failed: use the page view */
+      }
+      return fallback;
+    }
+
+    /** Snapshot the two window facts the wake flow uses. */
+    function readWindowView() {
+      let visibility = 'visible';
+      try {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') visibility = 'hidden';
+      } catch (error) {
+        /* keep the visible default */
+      }
+      let focused = true;
+      try {
+        focused = typeof document !== 'undefined' && typeof document.hasFocus === 'function'
+          ? document.hasFocus() === true
+          : true;
+      } catch (error) {
+        focused = true;
+      }
+      return { visibility, focused };
+    }
+
+    function clearPendingWakeRecord() {
+      pendingWakeRecord = null;
+      if (pendingWakeRecordTimer) {
+        window.clearTimeout(pendingWakeRecordTimer);
+        pendingWakeRecordTimer = 0;
+      }
+    }
+
+    /** Start listening to the user in the current composer, or resume wake listening if unavailable. */
+    function deliverWakeRecord() {
+      if (typeof wake.onWake === 'function') wake.onWake();
+      else resumeWake();
+    }
+
+    /**
+     * Open a new conversation for a wake hit from another app, then let the newly
+     * mounted composer mic take over and start recording. An already-blank
+     * conversation is reused directly (no navigation or mic remount is needed).
+     */
+    function wakeIntoNewConversation() {
+      let workspace = null;
+      let sessions = null;
+      try {
+        if (clientContext !== null && typeof clientContext.get === 'function') {
+          workspace = clientContext.get('uiWorkspace');
+          sessions = clientContext.get('sessions');
+        }
+      } catch (error) {
+        workspace = null;
+        sessions = null;
+      }
+      if (workspace === undefined || workspace === null || typeof workspace.startSession !== 'function') {
+        setWakeNotice('this DSH version has no new-conversation API; recording did not start');
+        resumeWake();
+        return;
+      }
+      let blank = false;
+      try {
+        const list = sessions !== null && sessions !== undefined && sessions.list !== undefined
+          ? sessions.list.getSnapshot()
+          : null;
+        const row = list !== null && list !== undefined && currentSessionId !== ''
+          ? list.byId[currentSessionId]
+          : null;
+        blank = row !== null && row !== undefined && row.blank === true;
+      } catch (error) {
+        blank = false;
+      }
+      if (blank) {
+        deliverWakeRecord();
+        return;
+      }
+      const token = { fromSessionId: currentSessionId };
+      pendingWakeRecord = token;
+      if (pendingWakeRecordTimer) window.clearTimeout(pendingWakeRecordTimer);
+      pendingWakeRecordTimer = window.setTimeout(() => {
+        if (pendingWakeRecord !== token) return;
+        pendingWakeRecord = null;
+        pendingWakeRecordTimer = 0;
+        setWakeNotice('the new conversation did not open; recording did not start');
+        resumeWake();
+        if (wakeWatchers.size === 0) scheduleStopWake();
+      }, PENDING_NEW_SESSION_MS);
+      try {
+        workspace.startSession();
+      } catch (error) {
+        clearPendingWakeRecord();
+        setWakeNotice('could not open a new conversation: ' + describeLite(error));
+        resumeWake();
+      }
+    }
+
+    function scheduleStopWake() {
+      if (wakeStopTimer) window.clearTimeout(wakeStopTimer);
+      wakeStopTimer = window.setTimeout(() => {
+        wakeStopTimer = 0;
+        if (needsWakeStream()) return;
+        if (wakeWatchers.size === 0 && pendingWakeRecord === null) stopWake();
+      }, WAKE_REMOUNT_GRACE_MS);
+    }
+
+    function cancelStopWake() {
+      if (!wakeStopTimer) return;
+      window.clearTimeout(wakeStopTimer);
+      wakeStopTimer = 0;
+    }
+
+    /** The shared microphone stream runs while wake or voice scrolling needs it. */
+    function needsWakeStream() {
+      const current = getSettings();
+      return (current.wakeEnabled === true && wakeWatchers.size > 0)
+        || current.voiceScrollEnabled === true;
+    }
+
+    /** Start or stop the shared listening stream after a setting / watcher change. */
+    function syncWakeStream() {
+      if (needsWakeStream()) {
+        cancelStopWake();
+        if (!wake.running && !wake.starting) void startWake();
+        return;
+      }
+      if (wakeWatchers.size > 0 || pendingWakeRecord !== null) return;
+      cancelStopWake();
+      if (wake.running || wake.starting) stopWake();
     }
 
     function emitWake() {
@@ -587,6 +971,10 @@ window.__ModuleLoader__.load({
     /** Energy gate over one captured block; keeps a short pre-roll for the onset. */
     function wakeBlock(mono) {
       if (!wake.running || wake.suspended || mono.length === 0) return;
+      /* Voice scrolling shares the same PCM stream; it is gated by its own setting,
+       * foreground focus and the dictation hold. */
+      scrollDetector.block(mono, wake.sampleRate);
+      if (getSettings().wakeEnabled !== true || wake.onWake === null || wake.onWake === undefined) return;
       let sum = 0;
       for (let i = 0; i < mono.length; i += 1) sum += mono[i] * mono[i];
       const rms = Math.sqrt(sum / mono.length);
@@ -743,8 +1131,20 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Ask the desktop shell to show its window; safe when it is already visible. */
+    /** Raise the desktop window: Windows Win32 state/raise first, then the legacy show-request channel. */
     async function summonWindow() {
+      try {
+        const response = await fetch(WINDOW_ENDPOINT, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'raise' }),
+          signal: AbortSignal.timeout(12000),
+        });
+        const data = await response.json().catch(() => null);
+        if (response.ok && data !== null && data.ok === true) return;
+      } catch (error) {
+        /* older host without this route, non-Windows host: fall back to the show-request file below */
+      }
       try {
         await fetch(SUMMON_ENDPOINT, { method: 'POST' });
       } catch (error) {
@@ -755,9 +1155,24 @@ window.__ModuleLoader__.load({
     async function onWakeDetected() {
       if (wake.suspended) return;
       wake.suspended = true;
+      scrollDetector.reset();
       emitWake();
       try {
-        await summonWindow();
+        const pageView = readWindowView();
+        const awayOptIn = settings.wakeNewSessionWhenAway === true;
+        /* With DSH focused the page facts are enough. When it is not, only Win32
+         * (Windows desktop) can tell a covered window from a minimized/hidden/tray
+         * one (Chromium reports both as visibilityState hidden). */
+        const view = awayOptIn && pageView.focused !== true
+          ? await hostWindowView(pageView)
+          : pageView;
+        const decision = wakeActionFor(view, awayOptIn);
+        if (decision.action === 'ignore') {
+          /* Not in front with the opt-in off: leave the window and composer alone. */
+          resumeWake();
+          return;
+        }
+        if (decision.raise) await summonWindow();
         if (settings.wakeAckEnabled) {
           const spoken = await playAck();
           if (spoken.ok) setWakeNotice('');
@@ -770,8 +1185,8 @@ window.__ModuleLoader__.load({
         }
         /* Give the headset microphone a moment to settle after playback. */
         await new Promise((resolve) => setTimeout(resolve, 120));
-        if (typeof wake.onWake === 'function') wake.onWake();
-        else resumeWake();
+        if (decision.action === 'new-session') wakeIntoNewConversation();
+        else deliverWakeRecord();
       } catch (error) {
         resumeWake();
       }
@@ -813,6 +1228,7 @@ window.__ModuleLoader__.load({
 
     async function startWake() {
       if (wake.running || wake.starting) return;
+      cancelStopWake();
       if (!navigator.mediaDevices || !window.AudioContext) {
         wake.lastError = 'this window cannot keep listening';
         emitWake();
@@ -838,6 +1254,7 @@ window.__ModuleLoader__.load({
         wake.queue = Promise.resolve();
         wake.lastError = '';
         resetWakeSegment();
+        scrollDetector.reset();
         wake.running = true;
         wake.suspended = false;
         if (wake.context.state === 'suspended') {
@@ -866,6 +1283,8 @@ window.__ModuleLoader__.load({
     }
 
     function stopWake() {
+      cancelStopWake();
+      clearPendingWakeRecord();
       wake.epoch += 1;
       wake.starting = false;
       const capture = wake.capture;
@@ -879,6 +1298,7 @@ window.__ModuleLoader__.load({
       wake.pending = 0;
       wake.level = 0;
       resetWakeSegment();
+      scrollDetector.reset();
       emitWake();
     }
 
@@ -886,6 +1306,7 @@ window.__ModuleLoader__.load({
       if (!wake.running) return;
       wake.suspended = true;
       resetWakeSegment();
+      scrollDetector.reset();
       emitWake();
     }
 
@@ -893,8 +1314,216 @@ window.__ModuleLoader__.load({
       if (!wake.running) return;
       wake.suspended = false;
       resetWakeSegment();
+      scrollDetector.reset();
       emitWake();
     }
+
+    /* ── voice scrolling controller (browser side) ──────────────────────── */
+
+    const scroll = {
+      active: false,
+      target: null,
+      frame: 0,
+      from: 0,
+      to: 0,
+      startedAt: 0,
+      duration: SCROLL_STEP_ANIMATION_MS,
+    };
+
+    function elementScrollable(el) {
+      if (el === null || el === undefined) return false;
+      if (el.isConnected === false) return false;
+      const height = typeof el.clientHeight === 'number' ? el.clientHeight : 0;
+      if (height <= 0) return false;
+      const content = typeof el.scrollHeight === 'number' ? el.scrollHeight : 0;
+      if (content <= height + 1) return false;
+      try {
+        if (typeof window.getComputedStyle === 'function') {
+          const style = window.getComputedStyle(el);
+          const overflowY = String((style && (style.overflowY || style.overflow)) || '');
+          if (overflowY !== '' && !/(auto|scroll|overlay)/i.test(overflowY)) return false;
+        }
+      } catch (error) {
+        /* jsdom / restricted views: fall back to the size check */
+      }
+      return true;
+    }
+
+    /** Prefer the conversation scrollport; otherwise the largest visible scrollable area. */
+    function findScrollTarget() {
+      try {
+        if (typeof document === 'undefined' || document === null || typeof document.querySelectorAll !== 'function') {
+          return null;
+        }
+        const conversation = typeof document.querySelector === 'function'
+          ? document.querySelector('[data-conversation-scroll]')
+          : null;
+        if (conversation !== null && conversation !== undefined && elementScrollable(conversation)) return conversation;
+        const all = document.querySelectorAll('*');
+        let best = null;
+        let bestArea = 0;
+        for (let i = 0; i < all.length; i += 1) {
+          const el = all[i];
+          if (!elementScrollable(el)) continue;
+          const area = (el.clientWidth || 0) * (el.clientHeight || 0);
+          if (area > bestArea) {
+            bestArea = area;
+            best = el;
+          }
+        }
+        return best;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function workspaceFocusedNow() {
+      try {
+        if (typeof document === 'undefined' || document === null) return false;
+        if (document.visibilityState !== 'visible') return false;
+        return typeof document.hasFocus === 'function' && document.hasFocus() === true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function isScrollAllowedNow() {
+      if (getSettings().voiceScrollEnabled !== true) return false;
+      if (activeDictations.size > 0) return false;
+      if (wake.running && wake.suspended) return false;
+      return workspaceFocusedNow();
+    }
+
+    function stopVoiceScroll() {
+      if (scroll.frame) {
+        try { window.cancelAnimationFrame(scroll.frame); } catch (error) { /* page unloading */ }
+        scroll.frame = 0;
+      }
+      scroll.active = false;
+      scroll.target = null;
+      scroll.from = 0;
+      scroll.to = 0;
+      scroll.startedAt = 0;
+    }
+
+    /** One recognized 上/下 scrolls one viewport-ratio step (smooth glide, same total distance). */
+    function startVoiceScroll(direction) {
+      stopVoiceScroll();
+      const target = findScrollTarget();
+      if (target === null || typeof window.requestAnimationFrame !== 'function') return;
+      const viewport = (target.clientHeight || 0) > 0
+        ? target.clientHeight
+        : (typeof window.innerHeight === 'number' && window.innerHeight > 0 ? window.innerHeight : 600);
+      const stepPx = scrollStepPxFor(viewport, getSettings().scrollStepPercent);
+      const maxTop = Math.max(0, (target.scrollHeight || 0) - (target.clientHeight || 0));
+      const current = typeof target.scrollTop === 'number' ? target.scrollTop : 0;
+      const delta = direction === 'up' ? -stepPx : stepPx;
+      const to = Math.max(0, Math.min(maxTop, current + delta));
+      if (to === current) return;
+      scroll.active = true;
+      scroll.target = target;
+      scroll.from = current;
+      scroll.to = to;
+      scroll.startedAt = Date.now();
+      scroll.duration = SCROLL_STEP_ANIMATION_MS;
+      const step = () => {
+        scroll.frame = 0;
+        if (!scroll.active) return;
+        const targetNow = scroll.target;
+        if (targetNow === null || targetNow.isConnected === false || !isScrollAllowedNow()) {
+          stopVoiceScroll();
+          return;
+        }
+        const elapsed = Date.now() - scroll.startedAt;
+        const progress = Math.max(0, Math.min(1, elapsed / scroll.duration));
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const next = scroll.from + (scroll.to - scroll.from) * eased;
+        if (typeof targetNow.scrollTop === 'number') targetNow.scrollTop = next;
+        if (progress >= 1) {
+          stopVoiceScroll();
+          return;
+        }
+        scroll.frame = window.requestAnimationFrame(step);
+      };
+      scroll.frame = window.requestAnimationFrame(step);
+    }
+
+    /**
+     * Drop leading silence before recognizing a scroll probe. The capture keeps a
+     * little pre-roll for a quiet consonant, but feeding 0.3–0.5 s of silence in
+     * front makes the recognizer misread short 上/下 probes.
+     * @param {Float32Array} samples - captured mono PCM.
+     * @param {number} sampleRate - samples per second.
+     * @returns {Float32Array} the slice starting at the first loud 20 ms frame.
+     */
+    function trimLeadingSilence(samples, sampleRate) {
+      if (samples === null || samples === undefined || samples.length === 0) return samples;
+      const sr = sampleRate > 0 ? sampleRate : 16000;
+      const frameLen = Math.max(1, Math.round(sr * 0.02));
+      const frames = Math.floor(samples.length / frameLen);
+      if (frames === 0) return samples;
+      const levels = new Float32Array(frames);
+      let peakRms = 0;
+      for (let f = 0; f < frames; f += 1) {
+        let sum = 0;
+        const start = f * frameLen;
+        for (let i = 0; i < frameLen; i += 1) {
+          const v = samples[start + i];
+          sum += v * v;
+        }
+        const r = Math.sqrt(sum / frameLen);
+        levels[f] = r;
+        if (r > peakRms) peakRms = r;
+      }
+      const threshold = Math.max(0.0015, peakRms * 0.08);
+      let first = -1;
+      for (let f = 0; f < frames; f += 1) {
+        if (levels[f] > threshold) {
+          first = f;
+          break;
+        }
+      }
+      if (first <= 0) return samples;
+      const startSample = Math.max(0, first * frameLen - Math.round(sr * 0.01));
+      return samples.subarray(startSample);
+    }
+
+    /** Turn one utterance into a trimmed, padded, level-normalized WAV and recognize it. */
+    async function transcribeScrollProbe(samples, sampleRate) {
+      const sr = sampleRate > 0 ? sampleRate : 16000;
+      const trimmed = trimLeadingSilence(samples, sr);
+      const pad = Math.round(sr * SCROLL_PROBE_PAD_MS / 1000);
+      const out = new Float32Array(trimmed.length + pad);
+      let peak = 0;
+      for (let i = 0; i < trimmed.length; i += 1) {
+        const abs = trimmed[i] < 0 ? -trimmed[i] : trimmed[i];
+        if (abs > peak) peak = abs;
+      }
+      const gain = peak > 0 ? Math.min(20, 0.5 / peak) : 1;
+      for (let i = 0; i < trimmed.length; i += 1) out[i] = trimmed[i] * gain;
+      const blob = encodeWav(out, sr);
+      const response = await fetch(TRANSCRIBE_ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'audio/wav' },
+        body: blob,
+        signal: AbortSignal.timeout(6000),
+      });
+      let data = null;
+      try {
+        data = await response.json();
+      } catch (error) {
+        data = null;
+      }
+      if (!response.ok || data === null || data.ok !== true) return '';
+      return typeof data.text === 'string' ? data.text : '';
+    }
+
+    const scrollDetector = createVoiceScrollDetector({
+      now: () => Date.now(),
+      transcribe: transcribeScrollProbe,
+      onCommand: startVoiceScroll,
+      isAllowed: isScrollAllowedNow,
+    });
 
     /* ── presentation helpers ───────────────────────────────────────────── */
 
@@ -1098,6 +1727,7 @@ function createDictationApi(host) {
     if (state.finished) return;
     state.finished = true;
     state.active = false;
+    activeDictations.delete(state);
     closeCapture();
     closeStream();
     host.setPhase('idle');
@@ -1219,6 +1849,7 @@ function createDictationApi(host) {
   function stop() {
     if (!state.active) return;
     state.active = false;
+    activeDictations.delete(state);
     host.setPhase('transcribing');
     cut(false);
     maybeFinish();
@@ -1228,6 +1859,7 @@ function createDictationApi(host) {
     if (state.finished) return;
     state.cancelled = true;
     state.active = false;
+    activeDictations.delete(state);
     state.chunks = [];
     state.pending = 0;
     state.autoSend = false;
@@ -1246,6 +1878,7 @@ function createDictationApi(host) {
       }
       state.finished = false;
       state.active = true;
+      activeDictations.add(state);
       state.cancelled = false;
       state.stream = stream;
       state.ownsStream = ownsStream;
@@ -1271,6 +1904,7 @@ function createDictationApi(host) {
     cancel,
     dispose() {
       cancel();
+      activeDictations.delete(state);
       state.finished = true;
     },
     isActive() {
@@ -1508,6 +2142,7 @@ function createDictationApi(host) {
 
       /* Wake listening belongs to this session's composer: start/stop with the settings. */
       React.useEffect(() => {
+        if (sessionId !== '') currentSessionId = sessionId;
         const token = watcherToken.current;
         const handler = () => {
           if (live.current.phase !== 'idle') {
@@ -1524,21 +2159,25 @@ function createDictationApi(host) {
         };
         wakeHandlers.push(handler);
         publishWakeHandler();
-        if (voice.wakeEnabled) {
-          wakeWatchers.add(token);
-          if (wakeWatchers.size === 1) void startWake();
-        } else {
-          wakeWatchers.delete(token);
-          stopWake();
+        if (voice.wakeEnabled) wakeWatchers.add(token);
+        else wakeWatchers.delete(token);
+        syncWakeStream();
+        /* A wake from another app asked for a new conversation: the freshly mounted mic starts recording. */
+        if (pendingWakeRecord !== null && sessionId !== '' && sessionId !== pendingWakeRecord.fromSessionId) {
+          clearPendingWakeRecord();
+          window.setTimeout(() => {
+            if (live.current.disposed) resumeWake();
+            else handler();
+          }, 0);
         }
         return () => {
           const at = wakeHandlers.indexOf(handler);
           if (at >= 0) wakeHandlers.splice(at, 1);
           publishWakeHandler();
-          /* Another mic (the question panel) may still want the shared stream. */
-          if (wakeWatchers.delete(token) && wakeWatchers.size === 0) stopWake();
+          /* Another mic (the question panel) or a remount after a session switch may still want the stream. */
+          if (wakeWatchers.delete(token) && wakeWatchers.size === 0) scheduleStopWake();
         };
-      }, [startRecording, t, voice.wakeDeviceId, voice.wakeEnabled, voice.wakeFollowRecord]);
+      }, [startRecording, t, voice.wakeDeviceId, voice.wakeEnabled, voice.wakeFollowRecord, sessionId]);
 
       /* Escape discards the current dictation; the toggle itself is a real DSH shortcut. */
       React.useEffect(() => {
@@ -1628,13 +2267,15 @@ function createDictationApi(host) {
 
       const recording = phase === 'recording';
       const busy = phase === 'transcribing' || phase === 'polishing';
-      const listening = voice.wakeEnabled && wakeState.running && !wakeState.suspended;
+      const listening = (voice.wakeEnabled || voice.voiceScrollEnabled === true)
+        && wakeState.running && !wakeState.suspended;
       const label = recording ? t('stop')
         : phase === 'polishing' ? t('polishing')
           : busy ? t('transcribing') : t('start');
       const title = recording
         ? t('hintRecording')
-        : voice.wakeEnabled ? t('wakeHint').replace('{word}', voice.wakeWord) : t('hintIdle');
+        : voice.wakeEnabled ? t('wakeHint').replace('{word}', voice.wakeWord)
+          : voice.voiceScrollEnabled === true ? t('scrollHint') : t('hintIdle');
 
       return h('span', { className: 'dsvi-wrap' },
         h('button', {
@@ -2510,6 +3151,14 @@ function createDictationApi(host) {
                 onClick: () => setWakeConfirm(false),
               }, t('wakeConfirmCancel')))) : null,
           voice.wakeEnabled && wakeIsBluetooth ? h('p', { className: 'dsvi-warn' }, t('wakeBtOnNote')) : null,
+          h('label', { className: 'dsvi-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: voice.wakeNewSessionWhenAway === true,
+              onChange: (event) => updateSettings({ wakeNewSessionWhenAway: event.target.checked }),
+            }),
+            h('span', null, t('wakeAwayToggle'))),
+          h('p', { className: 'dsvi-note' }, t('wakeAwayNote')),
           h('label', { className: 'dsvi-row' },
             h('span', { className: 'dsvi-row-label' }, t('wakeLabel')),
             h('input', {
@@ -2572,6 +3221,33 @@ function createDictationApi(host) {
           h('label', { className: 'dsvi-check' },
             h('input', {
               type: 'checkbox',
+              checked: voice.voiceScrollEnabled === true,
+              onChange: (event) => updateSettings({ voiceScrollEnabled: event.target.checked }),
+            }),
+            h('span', null, t('scrollToggle'))),
+          voice.voiceScrollEnabled === true && wakeIsBluetooth ? h('p', { className: 'dsvi-warn' }, t('wakeBtOnNote')) : null,
+          h('p', { className: 'dsvi-note' }, t('scrollNote')),
+          h('label', { className: 'dsvi-row' },
+            h('span', { className: 'dsvi-row-label' }, t('scrollStepLabel')),
+            h('input', {
+              type: 'range',
+              min: SCROLL_STEP_PERCENT_MIN,
+              max: SCROLL_STEP_PERCENT_MAX,
+              step: 5,
+              value: normalizeScrollPercent(voice.scrollStepPercent),
+              style: { flex: '1', maxWidth: '280px' },
+              onChange: (event) => updateSettings({ scrollStepPercent: normalizeScrollPercent(event.target.value) }),
+            }),
+            h('span', null, normalizeScrollPercent(voice.scrollStepPercent) + '%')),
+          h('p', { className: 'dsvi-note' }, t('scrollStepNote')),
+          h('p', { className: 'dsvi-note' },
+            (voice.voiceScrollEnabled === true ? t('scrollStatusOn') : t('scrollStatusOff'))
+            + (voice.voiceScrollEnabled === true && wakeState.error ? '：' + wakeState.error : ''))),
+
+        h('div', { className: 'dsvi-group' },
+          h('label', { className: 'dsvi-check' },
+            h('input', {
+              type: 'checkbox',
               checked: voice.questionVoiceEnabled !== false,
               onChange: (event) => updateSettings({ questionVoiceEnabled: event.target.checked }),
             }),
@@ -2587,8 +3263,20 @@ function createDictationApi(host) {
     return {
       inject: ['slots', 'locale', 'shortcuts'],
       apply(ctx) {
+        clientContext = ctx;
         ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'voice-input: locale');
         const t = ctx.locale.bind(NS);
+
+        /* Wake and voice scrolling share one microphone stream; react to the settings
+         * subscription (turning voice scrolling on listens even without wake watchers). */
+        ctx.effect(() => {
+          const off = subscribeSettings(() => {
+            if (getSettings().voiceScrollEnabled !== true) scrollDetector.reset();
+            syncWakeStream();
+          });
+          syncWakeStream();
+          return off;
+        }, 'voice-input: listening lifecycle');
 
         ctx.effect(() => {
           const styleEl = document.createElement('style');
@@ -2654,6 +3342,21 @@ function createDictationApi(host) {
             return () => {};
           }
         }, 'voice-input: question answers');
+      },
+      /** Pure helpers behind the wake-window behavior; `node test-wake-away.mjs` drives them. */
+      __wakeControl: {
+        wakeActionFor,
+        viewFromHostState,
+        defaultSettings: () => ({ ...DEFAULTS }),
+      },
+      /** Pure helpers behind voice scrolling; `node test-voice-scroll.mjs` drives them. */
+      __voiceScroll: {
+        parseScrollCommand,
+        trimLeadingSilence,
+        normalizeScrollPercent,
+        scrollStepPxFor,
+        createVoiceScrollDetector,
+        defaultSettings: () => ({ ...DEFAULTS }),
       },
     };
   },

@@ -18,7 +18,15 @@
 
     # --- proofreading ------------------------------------------------------
     # Local OpenAI-compatible model (started by the plugin when llmScript is set).
+    # The llmScript launcher is Windows/PowerShell-only; on other systems leave
+    # llmScript empty and run your own OpenAI-compatible server.
     # llmBaseUrl: 'http://127.0.0.1:18744'
     # llmScript: 'C:/tools/llm/serve.ps1'
     # pwshPath: 'C:/Program Files/PowerShell/7/pwsh.exe'
     polishTerms: ['DSH', 'USB', 'Type-C', 'GitHub']
+
+    # --- Windows-only wake-window helper -----------------------------------
+    # Used by "Raise DSH and start listening when it is not in front".
+    # pythonPath (or windowPythonPath) must point at a Python interpreter.
+    # windowExeName: 'DeepSeek Harness.exe'
+    # summonFile: '/tmp/dsh-show.request'
