@@ -257,9 +257,13 @@ hit checks the window state before speaking the acknowledgement:
 On Windows the host asks `window-control.py` (via `/api/voice-input/window`)
 because Chromium reports a fully covered window as `visibilityState === 'hidden'`
 too. The helper finds the DSH window by process executable name (`windowExeName`)
-and window class; if it is hidden, it first writes `summonFile` (when configured)
-so the desktop shell can show itself, then falls back to Win32 `ShowWindow` /
-`SetForegroundWindow`. On macOS/Linux the helper is unavailable, the client falls
+and window class. A visible-but-covered window is raised with Win32 focus
+fallbacks. A hidden/minimized window is not force-shown with Win32 `ShowWindow`
+(that can leave an Electron window visible but blank): the helper writes
+`summonFile` (when configured) so the desktop shell shows itself, waits for the
+window to appear, then asks for one more show and only activates the visible
+window. Without the `summonFile` hook the helper cannot reveal a hidden/tray
+window by itself. On macOS/Linux the helper is unavailable, the client falls
 back to page visibility, and this toggle should stay off.
 
 The listening stream is kept alive for 2 seconds across the session switch so the

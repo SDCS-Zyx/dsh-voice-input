@@ -234,9 +234,11 @@ t ?c\s*口 → Type-C 口                  正则处理空格和大小写
 
 Windows 上宿主会调用 `window-control.py`（通过 `/api/voice-input/window`），因为 Chromium
 把被完全遮挡的窗口也报成 `visibilityState === 'hidden'`。脚本按进程名（`windowExeName`）
-和窗口类找到 DSH 窗口；如果窗口是隐藏的，先在配了 `summonFile` 时写请求文件让桌面壳自己
-`show()`，再用 Win32 `ShowWindow` / `SetForegroundWindow` 兜底。macOS/Linux 上这个脚本
-不可用，客户端退回页面可见性判断，所以这个开关请保持关闭。
+和窗口类找到 DSH 窗口：可见但被挡住的窗口用 Win32 焦点兜底拉到最前；隐藏/最小化窗口
+不会用 Win32 `ShowWindow` 强显（Electron 窗口会变成可见但不重绘的白窗口），而是先在配了
+`summonFile` 时写请求文件让桌面壳自己 `show()`，等窗口出现后再补一次 show 请求，并且只激活
+已经可见的窗口。没配 `summonFile` 钩子时，脚本自己没法把隐藏/托盘窗口显示出来。
+macOS/Linux 上这个脚本不可用，客户端退回页面可见性判断，所以这个开关请保持关闭。
 
 换会话时监听流会保留 2 秒宽限，让新挂载的输入框麦克风接力录音；8 秒内新输入框没挂上就
 放弃本次录音并提示。

@@ -7,9 +7,12 @@ document.visibilityState). States:
   visible    - on screen, but another window is in front
   hidden     - minimized, hidden in the tray, or otherwise not visible
 
-Raise restores and brings the window to the foreground. When the window is
-hidden/minimized, an optional --show-request FILE is written first so a
-desktop shell watcher can call its own show() before Win32 tries to focus it.
+Raise brings a covered window to the foreground with Win32 focus fallbacks.
+When the window is hidden/minimized, Win32 ShowWindow(SW_SHOW) is not used:
+on Electron it can mark the window visible without repainting it (white
+window). Instead the helper writes the optional --show-request FILE so the
+desktop shell calls its own show(), waits for the window to appear, then asks
+for one more show()/focus() and only activates the already visible window.
 
 Usage: python window-control.py state|raise [--exe NAME] [--show-request FILE]
 """
@@ -147,13 +150,7 @@ def state_of(hwnd):
     return 'foreground' if hwnd == u32.GetForegroundWindow() else 'visible'
 
 
-def force_foreground(hwnd):
-    if not hwnd or not int(hwnd):
-        return
-    if u32.IsIconic(hwnd):
-        u32.ShowWindow(hwnd, SW_RESTORE)
-    u32.ShowWindow(hwnd, SW_SHOW)
-    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW
+def bring_foreground(hwnd, flags):
     # Briefly topmost lifts the window even when Windows refuses a focus change;
     # then the normal z-order resumes and the thread-attach unlock lets it activate.
     u32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
@@ -178,6 +175,38 @@ def force_foreground(hwnd):
             u32.AttachThreadInput(current, fg_thread, False)
 
 
+def force_foreground(hwnd):
+    """Lift a window that is already visible (covered by another app)."""
+    if not hwnd or not int(hwnd):
+        return
+    if u32.IsIconic(hwnd):
+        u32.ShowWindow(hwnd, SW_RESTORE)
+    u32.ShowWindow(hwnd, SW_SHOW)
+    bring_foreground(hwnd, SWP_NOSIZE | SWP_NOMOVE | SWP_SHOWWINDOW)
+
+
+def activate_foreground(hwnd):
+    """Activate a window Electron already showed: no ShowWindow / SWP_SHOWWINDOW.
+
+    Win32 ShowWindow(SW_SHOW) on a hidden Electron window marks it visible without
+    repainting it (white window); for that path the window is revealed only by
+    Electron's own window.show() via the show request.
+    """
+    if not hwnd or not int(hwnd):
+        return
+    if u32.IsIconic(hwnd):
+        u32.ShowWindow(hwnd, SW_RESTORE)
+    bring_foreground(hwnd, SWP_NOSIZE | SWP_NOMOVE)
+
+
+def write_show_request(path):
+    parent = os.path.dirname(os.path.abspath(path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write(time.strftime('%Y-%m-%dT%H:%M:%S%z'))
+
+
 def main():
     if os.name != 'nt':
         print(json.dumps({'ok': False, 'error': 'window-control.py is Windows-only'}))
@@ -189,11 +218,7 @@ def main():
         if state == 'hidden':
             if show_request:
                 try:
-                    parent = os.path.dirname(os.path.abspath(show_request))
-                    if parent:
-                        os.makedirs(parent, exist_ok=True)
-                    with open(show_request, 'w', encoding='utf-8') as fh:
-                        fh.write(time.strftime('%Y-%m-%dT%H:%M:%S%z'))
+                    write_show_request(show_request)
                 except OSError:
                     pass
             if u32.IsIconic(hwnd):
@@ -203,7 +228,28 @@ def main():
                 time.sleep(0.1)
                 if not u32.IsIconic(hwnd) and u32.IsWindowVisible(hwnd):
                     break
-        force_foreground(hwnd)
+            now_state = state_of(hwnd)
+            if now_state in ('visible', 'foreground'):
+                # Electron's window.show() revealed it. Ask the shell to show()/focus()
+                # once more shortly after, then only activate the already visible window.
+                time.sleep(0.35)
+                if show_request:
+                    try:
+                        write_show_request(show_request)
+                    except OSError:
+                        pass
+                if now_state != 'foreground':
+                    activate_foreground(hwnd)
+            else:
+                # Still hidden: leave it to Electron, retry the request once.
+                time.sleep(0.35)
+                if show_request:
+                    try:
+                        write_show_request(show_request)
+                    except OSError:
+                        pass
+        else:
+            force_foreground(hwnd)
         time.sleep(0.15)
         state = state_of(hwnd)
     print(json.dumps({'ok': bool(hwnd and int(hwnd)), 'state': state, 'handle': int(hwnd or 0)}))
